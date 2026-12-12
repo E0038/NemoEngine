@@ -6,8 +6,8 @@
 
 bool SceneRenderTarget::create(ID3D12Device5* device, ImGuiPass* imGuiPass, UINT width, UINT height)
 {
-    IM_ASSERT(device != nullptr);
-    IM_ASSERT(imGuiPass != nullptr);
+    assert(device != nullptr);
+    assert(imGuiPass != nullptr);
 
     if (width == 0 || height == 0)
         return false;
@@ -56,13 +56,13 @@ void SceneRenderTarget::end(ID3D12GraphicsCommandList* commandList) const
 
 D3D12_CPU_DESCRIPTOR_HANDLE SceneRenderTarget::getRTV() const
 {
-    IM_ASSERT(rtvHeap != nullptr);
+    assert(rtvHeap != nullptr);
     return rtvHeap->GetCPUDescriptorHandleForHeapStart();
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE SceneRenderTarget::getDSV() const
 {
-    IM_ASSERT(dsvHeap != nullptr);
+    assert(dsvHeap != nullptr);
     return dsvHeap->GetCPUDescriptorHandleForHeapStart();
 }
 

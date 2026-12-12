@@ -6,6 +6,7 @@
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleScene.h"
+#include "3rdParty/ImGuizmo/ImGuizmo.h"
 
 namespace
 {
@@ -17,14 +18,89 @@ namespace
         ULONGLONG totalPhysicalMemory = 0;
     };
 
-    static HardwareInfo gHardwareInfo;
-    static bool showHardwareInfo = false;
-    static bool showAbout = false;
-    static bool showSceneWindow = true;
+    HardwareInfo gHardwareInfo;
+    bool showHardwareInfo = false;
+    bool showAbout = false;
+    bool showSceneWindow = true;
+    bool showGizmos = false;
+
+    enum GIZMO_OPERATION
+    {
+        TRANSLATE,
+        ROTATE,
+        SCALE
+    };
+
+    enum GIZMO_MODE
+    {
+        LOCAL,
+        WORLD
+    };
+
+    void EditTransform(float* cameraView, float* cameraProjection, float* matrix)
+    {
+        static ImGuizmo::OPERATION mCurrentGizmoOperation(ImGuizmo::ROTATE);
+        static ImGuizmo::MODE mCurrentGizmoMode(ImGuizmo::WORLD);
+        if (ImGui::IsKeyPressed(ImGuiKey_T))
+            mCurrentGizmoOperation = ImGuizmo::TRANSLATE;
+        if (ImGui::IsKeyPressed(ImGuiKey_E))
+            mCurrentGizmoOperation = ImGuizmo::ROTATE;
+        if (ImGui::IsKeyPressed(ImGuiKey_R))
+            mCurrentGizmoOperation = ImGuizmo::SCALE;
+        if (ImGui::RadioButton("Translate", mCurrentGizmoOperation == ImGuizmo::TRANSLATE))
+            mCurrentGizmoOperation = ImGuizmo::TRANSLATE;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Rotate", mCurrentGizmoOperation == ImGuizmo::ROTATE))
+            mCurrentGizmoOperation = ImGuizmo::ROTATE;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Scale", mCurrentGizmoOperation == ImGuizmo::SCALE))
+            mCurrentGizmoOperation = ImGuizmo::SCALE;
+        float matrixTranslation[3], matrixRotation[3], matrixScale[3];
+        ImGuizmo::DecomposeMatrixToComponents(matrix, matrixTranslation, matrixRotation, matrixScale);
+        ImGui::InputFloat3("Tr", matrixTranslation);
+        ImGui::InputFloat3("Rt", matrixRotation);
+        ImGui::InputFloat3("Sc", matrixScale);
+        ImGuizmo::RecomposeMatrixFromComponents(matrixTranslation, matrixRotation, matrixScale, matrix);
+
+        if (mCurrentGizmoOperation != ImGuizmo::SCALE)
+        {
+            if (ImGui::RadioButton("Local", mCurrentGizmoMode == ImGuizmo::LOCAL))
+                mCurrentGizmoMode = ImGuizmo::LOCAL;
+            ImGui::SameLine();
+            if (ImGui::RadioButton("World", mCurrentGizmoMode == ImGuizmo::WORLD))
+                mCurrentGizmoMode = ImGuizmo::WORLD;
+        }
+        static bool useSnap(false);
+        if (ImGui::IsKeyPressed(ImGuiKey_S))
+            useSnap = !useSnap;
+        ImGui::Checkbox("##useSnap", &useSnap);
+        ImGui::SameLine();
+        // vec_t snap;
+        switch (mCurrentGizmoOperation)
+        {
+        case ImGuizmo::TRANSLATE:
+            // snap = config.mSnapTranslation;
+            // ImGui::InputFloat3("Snap", &snap.x);
+            break;
+        case ImGuizmo::ROTATE:
+            // snap = config.mSnapRotation;
+            // ImGui::InputFloat("Angle Snap", &snap.x);
+            break;
+        case ImGuizmo::SCALE:
+            // snap = config.mSnapScale;
+            // ImGui::InputFloat("Scale Snap", &snap.x);
+            break;
+        default:
+            break;
+        }
+        ImGuiIO& io = ImGui::GetIO();
+        ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
+        ImGuizmo::Manipulate(cameraView, cameraProjection, mCurrentGizmoOperation,
+                             mCurrentGizmoMode, matrix, NULL, NULL);
+    }
 
     void updateHardwareInfo()
     {
-
         IDXGIAdapter4* dxgiAdapter = app->getDX12Module()->getAdapter();
         DXGI_ADAPTER_DESC1 adapterDesc = {};
         dxgiAdapter->GetDesc1(&adapterDesc);
@@ -43,8 +119,8 @@ namespace
         {
             gHardwareInfo.totalPhysicalMemory = memoryStatusEx.ullTotalPhys;
         }
-
     }
+
     void hardwareInfoWindow()
     {
         // The window is submitted every frame while gShowHardwareInfo is true,
@@ -157,8 +233,8 @@ namespace
             ImGui::End();
         }
     }
-
 }
+
 bool ModuleUI::init()
 {
     updateHardwareInfo();

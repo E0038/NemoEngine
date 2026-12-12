@@ -34,8 +34,3 @@ to build with Visual Studio open the solution file located in the Sources.
 - **Keyboard**: WASD or Arrow keys to move, Shift to increase speed, Ctrl to look around. "f" to focus on the texture object
 - **Mouse**: scroll wheel to zoom.
 - **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.
-
-### Vulkan branch
-
-As we speak I will not add the multipla support in the project, but I still think it's a good learning experience.
-So I leave it as a separated independent branch if you want to give it a look and give me some feedback I will appreciate it, but it's not part of the assignment or project goals.

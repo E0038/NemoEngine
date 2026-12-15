@@ -2,6 +2,7 @@ add_subdirectory(Source/3rdParty/DirectXTex)
 
 set(CMAKE_WIN32_EXECUTABLE ON)
 set(CMAKE_CXX_COMPILER_ID "MSVC")
+set(MSVC_VERSION VS 18.0)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -29,61 +30,7 @@ include_directories(Source/3rdParty/DirectXTex)
 
 # Cmake compiles the shaders automatically but uses the legacy compiler
 # I did not found an option to make use the dxc instead. so i add it with custom commands
-
-# ---------------------------------------------------------------------------
-# Shaders
-# ---------------------------------------------------------------------------
-set(HLSL_SHADER_FILES
-        Source/shaders/Ex2PixelS.hlsl
-        Source/shaders/ex2VertexS.hlsl
-        Source/shaders/Ex3ContantS.hlsl
-        Source/shaders/Ex4PS.hlsl
-        Source/shaders/Ex4VS.hlsl
-)
-
-set_source_files_properties(Source/shaders/Ex2PixelS.hlsl PROPERTIES VS_SHADER_TYPE "Pixel")
-set_source_files_properties(Source/shaders/ex2VertexS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
-set_source_files_properties(Source/shaders/Ex3ContantS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
-set_source_files_properties(Source/shaders/Ex4PS.hlsl PROPERTIES VS_SHADER_TYPE "Pixel")
-set_source_files_properties(Source/shaders/Ex4VS.hlsl PROPERTIES VS_SHADER_TYPE "Vertex")
-set_source_files_properties(${HLSL_SHADER_FILES} PROPERTIES VS_SHADER_MODEL "6_0")
-
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set_source_files_properties(${HLSL_SHADER_FILES} PROPERTIES VS_SHADER_FLAGS "/Zi /Od")
-else()
-    set_source_files_properties(${HLSL_SHADER_FILES} PROPERTIES VS_SHADER_FLAGS "/O3 -Qstrip_debug -Qstrip_reflect")
-endif()
-
-# ---------------------------------------------------------------------------
-# DXC Shader Compilation Setup with shader properties
-# ---------------------------------------------------------------------------
-set(DXC_PATH "dxc.exe" CACHE PATH "DXC compiler path" FORCE)
-
-# Function to compile a single shader with DXC, using previously set VS properties
-function(compile_dx_shader INPUT_FILE)
-    get_filename_component(SHADE_NAME "${INPUT_FILE}" NAME_WE)
-    set(OUTPUT_FILE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${SHADE_NAME}.cso")
-    get_source_file_property(SHADER_TYPE ${INPUT_FILE} VS_SHADER_TYPE)
-    get_source_file_property(SHADER_MODEL ${INPUT_FILE} VS_SHADER_MODEL)
-    get_source_file_property(SHADER_FLAGS ${INPUT_FILE} VS_SHADER_FLAGS)
-
-    # Get shader flags from file properties (defaults if not set)
-    get_filename_component(FULL_PATH "${INPUT_FILE}" ABSOLUTE)
-
-    add_custom_command(
-        OUTPUT "${OUTPUT_FILE}"
-        COMMAND "${DXC_PATH}"
-                -E ${SHADER_TYPE}
-                --shader_model ${SHADER_MODEL}
-                ${SHADER_FLAGS}
-                --compile
-                ${INPUT_FILE}
-                > "${OUTPUT_FILE}"
-        DEPENDS ${INPUT_FILE}
-        COMMENT "Compiling shader: ${SHADE_NAME} (${VS_SHADER_TYPE})"
-        VERBATIM
-    )
-endfunction()
+include(cmake/shaders.cmake)
 
 # ---------------------------------------------------------------------------
 # Executable
@@ -129,7 +76,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/imgui/ModuleUI.cpp
         Source/imgui/ModuleUI.h
 
-#        We don't need to compile the exercise for the relese this might reduce some size
+#        We don't need to compile all exercises for the relese this might reduce some size
+#        todo migrate the exercises to work as scene in the new selector
 #        Source/exercises/Exercise1.cpp
 #        Source/exercises/Exercise1.h
 #        Source/exercises/Exercise2.cpp
@@ -150,20 +98,25 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ShaderTable.h
         Source/dx12/ModuleCamera.cpp
         Source/dx12/ModuleCamera.h
-        Source/dx12/ModuleScene.cpp
-        Source/dx12/ModuleScene.h
+        Source/dx12/ModuleScenes.cpp
+        Source/dx12/ModuleScenes.h
         Source/dx12/SceneRenderTarget.cpp
         Source/dx12/SceneRenderTarget.h
 
         Source/Application.h
         Source/Application.cpp
-        #compile imgui backend
+        # imgui backend
         Source/3rdParty/imgui-docking/imgui.cpp
         Source/3rdParty/imgui-docking/imgui_draw.cpp
         Source/3rdParty/imgui-docking/imgui_tables.cpp
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
+
+        #core editor objects new files WIP
+        Source/core/GameObject.h
+        Source/core/Scene.cpp
+        Source/core/Scene.h
 
         # TODO : impl
 #        Source/dx12/module/ModuleRingBuffer.cpp
@@ -173,12 +126,6 @@ add_executable(${PROJECT_NAME} WIN32
 #        Source/exercises/Exercise6.cpp
 #        Source/exercises/Exercise6.h
 )
-
-# Compile shaders with DXC
-foreach(SHADE_FILE ${HLSL_SHADER_FILES})
-    get_filename_component(SHADE_NAME "${SHADE_FILE}" NAME_WE)
-    compile_dx_shader(${SHADE_FILE})
-endforeach()
 
 # ---------------------------------------------------------------------------
 # Precompiled headers
@@ -203,80 +150,7 @@ set_source_files_properties(
         Source/dx12/debug/DebugDrawPass.cpp
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
 )
-
-#private system requirements
-target_link_libraries(${PROJECT_NAME} PRIVATE
-        dxguid.lib
-        d3d12.lib
-        dxgi.lib
-        d3dcompiler.lib
-        gdi32.lib
-        user32.lib
-        shell32.lib
-        windowscodecs.lib
-        uuid.lib
-        ole32.lib
-
-)
-# ---------------------------------------------------------------------------
-# dependencies
-# ---------------------------------------------------------------------------
-include(FetchContent)
-FetchContent_Declare(
-        DirectXMath
-        GIT_REPOSITORY https://github.com/microsoft/DirectXMath.git
-        GIT_TAG jun2026
-        GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(DirectXMath)
-
-#fixme finish migrate to Fetch so i can remove the last dependency from vcpkg and have the project cleaner
-#[[
-#WIN PIX does not have cmake file so i have build it a bit different
-# 1. download the NuGet package
-FetchContent_Declare(
-        winpixevent
-        URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/1.0.240308001"
-)
-FetchContent_MakeAvailable(winpixevent)
-
-if(CMAKE_VS_PLATFORM_NAME STREQUAL "ARM64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64")
-    set(PIX_ARCH "ARM64")
-else()
-    set(PIX_ARCH "x64")
-endif()
-
-# Create a CMake target manually
-add_library(WinPixEventRuntime SHARED IMPORTED)
-set_target_properties(WinPixEventRuntime PROPERTIES
-        IMPORTED_IMPLIB "${winpixevent_SOURCE_DIR}/bin/${PIX_ARCH}/WinPixEventRuntime.lib"
-        IMPORTED_LOCATION "${winpixevent_SOURCE_DIR}/bin/${PIX_ARCH}/WinPixEventRuntime.dll"
-        INTERFACE_INCLUDE_DIRECTORIES "${winpixevent_SOURCE_DIR}/include"
-        INTERFACE_COMPILE_DEFINITIONS "USE_PIX"
-)
-]]
-
-# this works but i don't want to have two instances of so I created and adapted the cmake build file in the vendored dir
-#FetchContent_Declare(
-#        DirectXTex
-#        GIT_REPOSITORY https://github.com/microsoft/DirectXTex.git
-#        GIT_TAG may2026
-#        GIT_SHALLOW TRUE
-#)
-#
-#FetchContent_MakeAvailable(DirectXTex)
-# I still keep the lib vendored because in the vcpkg is missing some headers, I might move it outside when I have more time to fix it.
-#find_package(directxtex CONFIG REQUIRED) # don't work with vcpkg
-target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
-
-find_package(winpixevent CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
-
-#find_package(directxmath CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE DirectXMath)
-
-#find_package(directx-headers CONFIG REQUIRED)
-#target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)
+include(cmake/dependencies.cmake)
 
 # ---------------------------------------------------------------------------
 # Compiler options

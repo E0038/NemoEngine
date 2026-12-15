@@ -15,7 +15,7 @@ class ModuleResources;
 class ModuleCamera;
 class ModuleShaderDescriptors;
 class ModuleD3D12;
-class ModuleScene;
+class ModuleScenes;
 class Module;
 
 class Application
@@ -35,9 +35,9 @@ public:
     [[nodiscard]] ModuleResources* getResources() const { return  resources;}
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
-    [[nodiscard]] ModuleSampler* getSamplers(){ return  samplers;}
+    [[nodiscard]] ModuleSampler* getSamplers() const { return  samplers;}
     [[nodiscard]] ModuleUI* getUI() const { return ui;}
-    [[nodiscard]] ModuleScene* getSceneModule() const { return sceneModule;}
+    [[nodiscard]] ModuleScenes* getSceneModule() const { return sceneModule;}
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
@@ -60,7 +60,7 @@ private:
     ModuleCamera* camera;
     ModuleSampler* samplers;
     ModuleUI* ui;
-    ModuleScene* sceneModule;
+    ModuleScenes* sceneModule;
     uint64_t lastMilis = 0;
     TickList tickList;
     uint64_t tickIndex;

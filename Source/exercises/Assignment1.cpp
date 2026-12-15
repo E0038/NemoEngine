@@ -125,7 +125,7 @@ bool Assignment1::init()
         auto d3d12 = app->getDX12Module();
         sceneId = app->getSceneModule()
                      ->registerScene("Main Scene", d3d12->getWindowWidth(), d3d12->getWindowHeight());
-        ok = sceneId != ModuleScene::INVALID_SCENE_ID;
+        ok = sceneId != ModuleScenes::INVALID_SCENE_ID;
     }
 
     return ok;
@@ -152,7 +152,7 @@ void Assignment1::render()
     auto camera = app->getCamera();
     auto samplers = app->getSamplers();
 
-    ModuleScene* sceneModule = app->getSceneModule();
+    ModuleScenes* sceneModule = app->getSceneModule();
     SceneRenderTarget* scene = sceneModule->getScene(sceneId);
 
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();

@@ -4,7 +4,7 @@
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleResources.h"
-#include "dx12/ModuleScene.h"
+#include "dx12/ModuleScenes.h"
 #include "dx12/ModuleShaderDescriptors.h"
 #include "exercises/Assignment1.h"
 #include "imgui/ModuleUI.h"
@@ -19,7 +19,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(camera = new ModuleCamera());
     modules.push_back(samplers = new ModuleSampler());
-    modules.push_back(sceneModule = new ModuleScene());
+    modules.push_back(sceneModule = new ModuleScenes());
     modules.push_back(ui = new ModuleUI());
     modules.push_back(new Assignment1());
 

@@ -4,6 +4,7 @@
 
 class ModuleRingBuffer : public Module
 {
+public:
     bool init() override;
     void preRender() override;
 

@@ -173,11 +173,16 @@
     <ClInclude Include="3rdParty\imgui-docking\imgui_internal.h" />
     <ClInclude Include="3rdParty\ImGuizmo\ImGuizmo.h" />
     <ClInclude Include="Application.h" />
+    <ClInclude Include="core\GameObject.h" />
+    <ClInclude Include="core\Scene.h" />
     <ClInclude Include="dx12/debug/DebugDrawPass.h" />
     <ClInclude Include="dx12\debug\debug_draw.hpp" />
     <ClInclude Include="dx12\ModuleCamera.h" />
     <ClInclude Include="dx12\ModuleSampler.h" />
+    <ClInclude Include="dx12\ModuleScenes.h" />
     <ClInclude Include="dx12\ModuleShaderDescriptors.h" />
+    <ClInclude Include="dx12\module\ModuleRingBuffer.h" />
+    <ClInclude Include="dx12\SceneRenderTarget.h" />
     <ClInclude Include="dx12\ShaderTable.h" />
     <ClInclude Include="dx12\util\DeferredFreeHandleManager.h" />
     <ClInclude Include="dx12\util\HandleManager.h" />
@@ -187,6 +192,8 @@
     <ClInclude Include="exercises\Exercise2.h" />
     <ClInclude Include="exercises\Exercise3.h" />
     <ClInclude Include="exercises\Exercise4.h" />
+    <ClInclude Include="exercises\Exercise5.h" />
+    <ClInclude Include="exercises\Exercise6.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="dx12\ModuleD3D12.h" />
     <ClInclude Include="dx12\ModuleResources.h" />
@@ -267,6 +274,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Application.cpp" />
+    <ClCompile Include="core\Scene.cpp" />
     <ClCompile Include="dx12\debug\DebugDrawPass.cpp">
       <!-- Defines DEBUG_DRAW_IMPLEMENTATION before including Globals.h, so it
            cannot use the precompiled header (the PCH skips everything before
@@ -278,7 +286,10 @@
     <ClCompile Include="dx12\ModuleD3D12.cpp" />
     <ClCompile Include="dx12\ModuleResources.cpp" />
     <ClCompile Include="dx12\ModuleSampler.cpp" />
+    <ClCompile Include="dx12\ModuleScenes.cpp" />
     <ClCompile Include="dx12\ModuleShaderDescriptors.cpp" />
+    <ClCompile Include="dx12\module\ModuleRingBuffer.cpp" />
+    <ClCompile Include="dx12\SceneRenderTarget.cpp" />
     <ClCompile Include="dx12\ShaderTable.cpp" />
     <ClCompile Include="Engine.cpp" />
     <ClCompile Include="exercises\Assignment1.cpp" />
@@ -286,6 +297,8 @@
     <ClCompile Include="exercises\Exercise2.cpp" />
     <ClCompile Include="exercises\Exercise3.cpp" />
     <ClCompile Include="exercises\Exercise4.cpp" />
+    <ClCompile Include="exercises\Exercise5.cpp" />
+    <ClCompile Include="exercises\Exercise6.cpp" />
     <ClCompile Include="Globals.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>

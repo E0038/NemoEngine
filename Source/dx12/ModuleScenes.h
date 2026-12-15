@@ -12,7 +12,7 @@
  * with a name and render into it; the UI module lists the registered scenes and
  * displays them through ImGui::Image().
  */
-class ModuleScene : public Module
+class ModuleScenes : public Module
 {
 public:
     static constexpr uint32_t INVALID_SCENE_ID = 0;

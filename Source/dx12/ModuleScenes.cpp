@@ -1,12 +1,12 @@
 #include "Globals.h"
-#include "ModuleScene.h"
+#include "ModuleScenes.h"
 
 #include <ranges>
 
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 
-bool ModuleScene::cleanUp()
+bool ModuleScenes::cleanUp()
 {
     // Make sure the GPU is done with every registered target before releasing them.
     if (app && app->getDX12Module())
@@ -16,12 +16,12 @@ bool ModuleScene::cleanUp()
     return true;
 }
 
-uint32_t ModuleScene::registerScene(const std::string& name, UINT width, UINT height)
+uint32_t ModuleScenes::registerScene(const std::string& name, UINT width, UINT height)
 {
     return registerScene(nextSceneId, name, width, height);
 }
 
-uint32_t ModuleScene::registerScene(uint32_t id, const std::string& name, UINT width, UINT height)
+uint32_t ModuleScenes::registerScene(uint32_t id, const std::string& name, UINT width, UINT height)
 {
     if (id == INVALID_SCENE_ID || name.empty())
         return INVALID_SCENE_ID;
@@ -49,7 +49,7 @@ uint32_t ModuleScene::registerScene(uint32_t id, const std::string& name, UINT w
     return id;
 }
 
-bool ModuleScene::unregisterScene(uint32_t id)
+bool ModuleScenes::unregisterScene(uint32_t id)
 {
     const auto it = scenes.find(id);
     if (it == scenes.end())
@@ -64,37 +64,37 @@ bool ModuleScene::unregisterScene(uint32_t id)
     return true;
 }
 
-bool ModuleScene::unregisterScene(const std::string& name)
+bool ModuleScenes::unregisterScene(const std::string& name)
 {
     const uint32_t id = getSceneId(name);
     return id != INVALID_SCENE_ID && unregisterScene(id);
 }
 
-SceneRenderTarget* ModuleScene::getScene(uint32_t id)
+SceneRenderTarget* ModuleScenes::getScene(uint32_t id)
 {
     auto it = scenes.find(id);
     return it != scenes.end() ? &it->second.target : nullptr;
 }
 
 
-const SceneRenderTarget* ModuleScene::getScene(uint32_t id) const
+const SceneRenderTarget* ModuleScenes::getScene(uint32_t id) const
 {
     auto it = scenes.find(id);
     return it != scenes.end() ? &it->second.target : nullptr;
 }
 
-SceneRenderTarget* ModuleScene::getScene(const std::string& name)
+SceneRenderTarget* ModuleScenes::getScene(const std::string& name)
 {
     return getScene(getSceneId(name));
 }
 
 
-const SceneRenderTarget* ModuleScene::getScene(const std::string& name) const
+const SceneRenderTarget* ModuleScenes::getScene(const std::string& name) const
 {
     return getScene(getSceneId(name));
 }
 
-uint32_t ModuleScene::getSceneId(const std::string& name) const
+uint32_t ModuleScenes::getSceneId(const std::string& name) const
 {
     for (const auto& [id, entry] : scenes)
     {
@@ -104,7 +104,7 @@ uint32_t ModuleScene::getSceneId(const std::string& name) const
     return INVALID_SCENE_ID;
 }
 
-std::vector<std::string> ModuleScene::getSceneNames() const
+std::vector<std::string> ModuleScenes::getSceneNames() const
 {
     std::vector<std::string> names;
     names.reserve(sceneNames.size());
@@ -113,7 +113,7 @@ std::vector<std::string> ModuleScene::getSceneNames() const
     return names;
 }
 
-std::vector<uint32_t> ModuleScene::getSceneIds() const
+std::vector<uint32_t> ModuleScenes::getSceneIds() const
 {
     std::vector<uint32_t> ids;
     ids.reserve(scenes.size());
@@ -122,7 +122,7 @@ std::vector<uint32_t> ModuleScene::getSceneIds() const
     return ids;
 }
 
-bool ModuleScene::ensureSceneSize(uint32_t id, UINT width, UINT height)
+bool ModuleScenes::ensureSceneSize(uint32_t id, UINT width, UINT height)
 {
     SceneRenderTarget* target = getScene(id);
     if (!target || width == 0 || height == 0)

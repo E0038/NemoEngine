@@ -54,7 +54,7 @@ void ModuleCamera::update()
         const bool shiftIsPressed = keyState.LeftShift || keyState.RightShift;
         const bool ctrlIsPressed = keyState.LeftControl || keyState.RightControl;
         const bool altIsPressed = keyState.LeftAlt || keyState.RightAlt;
-        const float speedIncr = shiftIsPressed ? 2.0f : 1.0f;
+        const float speedIncr = shiftIsPressed ? SHIFT_SPEED_INCR : 1.0f;
 
         Vector3 translate = Vector3::Zero;
         Vector2 rotate = Vector2::Zero;

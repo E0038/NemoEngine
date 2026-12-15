@@ -1,4 +1,5 @@
-Engine.vcxproj.user
+*.vcxproj.user
 build
+bin
 .vs
 *.aps

@@ -5,7 +5,7 @@
 #include <vector>
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
-#include "dx12/ModuleScene.h"
+#include "dx12/ModuleScenes.h"
 #include "3rdParty/ImGuizmo/ImGuizmo.h"
 
 namespace
@@ -153,7 +153,7 @@ namespace
 
     void SceneUI()
     {
-        ModuleScene* sceneModule = app->getSceneModule();
+        ModuleScenes* sceneModule = app->getSceneModule();
         if (!sceneModule || sceneModule->getSceneCount() == 0)
             return;
 

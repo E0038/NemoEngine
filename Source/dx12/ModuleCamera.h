@@ -13,6 +13,8 @@ public:
     static constexpr float GAMEPAD_TRIGGER_SPEED = 0.25f;
     static constexpr float KEYBOARD_SPEED = 0.65f;
     static constexpr float MOUSE_SCROLL_SPEED = 0.25f;
+    static constexpr float SHIFT_SPEED_INCR = 4.0f;
+
 
     bool init() override;
     void update() override;

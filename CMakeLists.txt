@@ -12,10 +12,5 @@ if ( NOT CMAKE_BUILD_TYPE )
     message( "Build Type not set, defaulting to Debug..." )
     set( CMAKE_BUILD_TYPE Debug )
 endif()
+include(engine.cmake)
 
-
-if(WIN32 AND NOT FORCE_VULKAN)
-    include(d3d12.cmake)
-else()
-    include(vulkan.cmake)
-endif()

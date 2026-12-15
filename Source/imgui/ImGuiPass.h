@@ -1,19 +1,19 @@
 #pragma once
 
-
 class ImGuiPass
 {
 public:
     // only need 2 for now one for the font and another one for the main scene texture, I leave a 3 to have one empty slot
     // once we have more scenes we can increase this number
     // I pref for now to leave it with a few empty slots and get and error if when we try to reserve more slots.
+    //todo: move this this alloc logic to another module.
     static constexpr UINT MAX_TEXTURES = 3;
 
     ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HANDLE cpuTextHandle = { 0 }, D3D12_GPU_DESCRIPTOR_HANDLE gpuTextHandle = { 0 });
     ~ImGuiPass();
 
-    void startFrame();
-    void record(ID3D12GraphicsCommandList* commandList);
+    static void startFrame();
+    void record(ID3D12GraphicsCommandList* commandList) const;
 
     /**
      * Reserves a descriptor slot so a user texture can be sampled by ImGui::Image().

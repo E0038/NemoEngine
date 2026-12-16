@@ -1,4 +1,3 @@
-
 #private system requirements
 target_link_libraries(${PROJECT_NAME} PRIVATE
         dxguid.lib
@@ -23,6 +22,9 @@ FetchContent_Declare(
         GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(DirectXMath)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE DirectXMath)
+target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
 
 #fixme finish migrate to Fetch so i can remove the last dependency from vcpkg and have the project cleaner
 #[[
@@ -50,24 +52,8 @@ set_target_properties(WinPixEventRuntime PROPERTIES
 )
 ]]
 
-# this works but i don't want to have two instances of so I created and adapted the cmake build file in the vendored dir
-#FetchContent_Declare(
-#        DirectXTex
-#        GIT_REPOSITORY https://github.com/microsoft/DirectXTex.git
-#        GIT_TAG may2026
-#        GIT_SHALLOW TRUE
-#)
-#
-#FetchContent_MakeAvailable(DirectXTex)
-# I still keep the lib vendored because in the vcpkg is missing some headers, I might move it outside when I have more time to fix it.
-#find_package(directxtex CONFIG REQUIRED) # don't work with vcpkg
-target_link_libraries(${PROJECT_NAME} PRIVATE DirectXTex)
-
 find_package(winpixevent CONFIG REQUIRED)
 target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::WinPixEventRuntime)
-
-#find_package(directxmath CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE DirectXMath)
 
 #find_package(directx-headers CONFIG REQUIRED)
 #target_link_libraries(${PROJECT_NAME} PRIVATE Microsoft::DirectX-Headers Microsoft::DirectX-Guids)

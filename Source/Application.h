@@ -14,6 +14,7 @@ class ModuleSampler;
 class ModuleResources;
 class ModuleCamera;
 class ModuleShaderDescriptors;
+class ModuleTargetDescriptors;
 class ModuleD3D12;
 class ModuleScenes;
 class Module;
@@ -35,6 +36,7 @@ public:
     [[nodiscard]] ModuleResources* getResources() const { return  resources;}
     [[nodiscard]] ModuleCamera* getCamera() const { return camera; }
     [[nodiscard]] ModuleShaderDescriptors*    getShaderDescriptors() const { return shaderDescriptors;  }
+    [[nodiscard]] ModuleTargetDescriptors* getTargetDescriptors() const { return targetDescriptors; }
     [[nodiscard]] ModuleSampler* getSamplers() const { return  samplers;}
     [[nodiscard]] ModuleUI* getUI() const { return ui;}
     [[nodiscard]] ModuleScenes* getSceneModule() const { return sceneModule;}
@@ -56,6 +58,7 @@ private:
     std::vector<Module*> modules;
     ModuleD3D12* d3d12;
     ModuleResources* resources;
+    ModuleTargetDescriptors* targetDescriptors;
     ModuleShaderDescriptors* shaderDescriptors;
     ModuleCamera* camera;
     ModuleSampler* samplers;

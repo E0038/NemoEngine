@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <vector>
 
 #include "DirectXTex.h"
 #include "Globals.h"
@@ -9,6 +10,8 @@ class ModuleResources : public Module
 {
 public:
     bool init() override;
+    void preRender() override;
+    bool cleanUp() override;
     /**
      * create an upload buffer
      * @param data the data to upload
@@ -48,7 +51,25 @@ public:
      */
     [[nodiscard]] ScratchImage loadImage(const std::filesystem::path& fp) const;
 
+    /**
+     * Queues a GPU resource to be released once the GPU has finished the frame
+     * it was last used in.
+     */
+    void deferRelease(ComPtr<ID3D12Resource> resource, uint64_t frameNumber);
+    /**
+     * Releases all queued resources whose frame is complete.
+     */
+    void collectGarbage(uint64_t lastCompletedFrame);
+
 private:
+    struct DeferredRelease
+    {
+        ComPtr<ID3D12Resource> resource;
+        uint64_t frameNumber = 0;
+    };
+
+    std::vector<DeferredRelease> deferredReleases;
+
     ComPtr<ID3D12GraphicsCommandList4> commandList;
     ComPtr<ID3D12CommandAllocator> commandAllocator;
 };

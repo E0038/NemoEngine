@@ -1,9 +1,3 @@
-
-
-
-
-
-
 #pragma once
 #include "Globals.h"
 /*
@@ -12,12 +6,25 @@
 class GameObject
 {
 public:
+    enum ObjectType
+    {
+        UNDEFINED,
+        MODEL,
+        LIGHT,
+        SIZE
+    };
+
     virtual ~GameObject() = default;
     virtual bool init() = 0;
     virtual void update() = 0;
     virtual void render() = 0;
     virtual bool destroy() = 0;
 
+
+    [[nodiscard]] virtual ObjectType getType() const
+    {
+        return UNDEFINED;
+    }
 
     [[nodiscard]] Vector3 getPosition() const
     {

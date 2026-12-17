@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 #include "Application.h"
+#include "../dx12/RenderTarget.h"
+#include "core/Scene.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleScenes.h"
 #include "3rdParty/ImGuizmo/ImGuizmo.h"
@@ -23,6 +25,7 @@ namespace
     bool showAbout = false;
     bool showSceneWindow = true;
     bool showGizmos = false;
+    bool restoreLayout = false;
 
     enum GIZMO_OPERATION
     {
@@ -154,14 +157,12 @@ namespace
     void SceneUI()
     {
         ModuleScenes* sceneModule = app->getSceneModule();
-        if (!sceneModule || sceneModule->getSceneCount() == 0)
+        if (!sceneModule)
             return;
 
-        const auto names = sceneModule->getSceneNames();
+        const auto& names = sceneModule->getAvailableSceneNames();
         if (names.empty())
             return;
-
-        static int selected = 0;
 
         ImGui::SetNextWindowSize(ImVec2(960.0f, 540.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Scene", &showSceneWindow))
@@ -169,15 +170,14 @@ namespace
             ImGui::End();
             return;
         }
-        if (selected >= static_cast<int>(names.size()))
-            selected = static_cast<int>(names.size()) - 1;
 
-        if (ImGui::BeginCombo("Active Scene", names[selected].c_str()))
+        const std::string& activeName = sceneModule->getActiveSceneName();
+        if (ImGui::BeginCombo("Active Scene", activeName.empty() ? "<none>" : activeName.c_str()))
         {
-            for (int i = 0; i < static_cast<int>(names.size()); ++i)
+            for (const auto& name : names)
             {
-                if (ImGui::Selectable(names[i].c_str(), i == selected))
-                    selected = i;
+                if (ImGui::Selectable(name.c_str(), name == activeName))
+                    sceneModule->requestLoadScene(name);
             }
             ImGui::EndCombo();
         }
@@ -185,19 +185,27 @@ namespace
         const ImVec2 avail = ImGui::GetContentRegionAvail();
         if (avail.x >= 1.0f && avail.y >= 1.0f)
         {
-            const uint32_t id = sceneModule->getSceneId(names[selected]);
-            if (sceneModule->ensureSceneSize(id, static_cast<UINT>(avail.x), static_cast<UINT>(avail.y)))
+            sceneModule->requestSceneSize(static_cast<UINT>(avail.x), static_cast<UINT>(avail.y));
+
+            if (Scene* scene = sceneModule->getActiveScene())
             {
-                if (const SceneRenderTarget* scene = sceneModule->getScene(id))
+                if (RenderTarget* target = scene->getRenderTarget())
                 {
-                    if (scene->getTextureID() != 0)
-                        ImGui::Image(scene->getTextureID(), avail);
+                    if (target->isValid() && target->getTextureID() != 0)
+                        ImGui::Image(target->getTextureID(), avail);
                 }
             }
         }
 
         ImGui::End();
     }
+
+
+    void restoreDefaultLayout()
+    {
+        restoreLayout = false;
+        //todo impl
+    };
 
     void MainMenuUI()
     {
@@ -207,6 +215,11 @@ namespace
             {
                 ImGui::MenuItem("Scene", nullptr, &showSceneWindow);
                 ImGui::MenuItem("Hardware Info", nullptr, &showHardwareInfo);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Action"))
+            {
+                ImGui::MenuItem("Restore default layout", nullptr, &restoreLayout);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Help"))
@@ -232,6 +245,10 @@ namespace
             ImGui::Unindent();
             ImGui::End();
         }
+        if (restoreLayout)
+        {
+            restoreDefaultLayout();
+        }
     }
 }
 
@@ -242,10 +259,22 @@ bool ModuleUI::init()
 }
 
 
+void DockingUI()
+{
+    //todo impl
+}
+
 void ModuleUI::startUIComponents()
 {
     MainMenuUI();
+    DockingUI();
 
     if (showSceneWindow)
         SceneUI();
+
+    if (ModuleScenes* sceneModule = app->getSceneModule())
+    {
+        if (Scene* scene = sceneModule->getActiveScene())
+            scene->drawUI();
+    }
 }

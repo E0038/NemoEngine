@@ -1,146 +1,162 @@
 #include "Globals.h"
 #include "ModuleScenes.h"
 
-#include <ranges>
-
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 
-bool ModuleScenes::cleanUp()
+bool ModuleScenes::init()
 {
-    // Make sure the GPU is done with every registered target before releasing them.
-    if (app && app->getDX12Module())
-        app->getDX12Module()->flush();
-
-    scenes.clear();
+    // Load the first registered scene by default.
+    if (!sceneNames.empty())
+        return loadScene(sceneNames.front());
     return true;
 }
 
-uint32_t ModuleScenes::registerScene(const std::string& name, UINT width, UINT height)
+void ModuleScenes::update()
 {
-    return registerScene(nextSceneId, name, width, height);
+    if (active)
+        active->update();
 }
 
-uint32_t ModuleScenes::registerScene(uint32_t id, const std::string& name, UINT width, UINT height)
+void ModuleScenes::preRender()
 {
-    if (id == INVALID_SCENE_ID || name.empty())
-        return INVALID_SCENE_ID;
-    if (scenes.contains(id) || getSceneId(name) != INVALID_SCENE_ID)
-        return INVALID_SCENE_ID;
-
-    ModuleD3D12* d3d12 = app->getDX12Module();
-    if (!d3d12 || !d3d12->getImGUI())
-        return INVALID_SCENE_ID;
-
-    Entry& entry = scenes[id];
-    entry.name = name;
-    sceneNames[name] = id;
-
-    if (!entry.target.create(d3d12->getDevice(), d3d12->getImGUI(), width, height))
-    {
-        scenes.erase(id);
-        sceneNames.erase(name);
-        return INVALID_SCENE_ID;
-    }
-
-    if (id >= nextSceneId)
-        nextSceneId = id + 1;
-
-    return id;
+    processPendingLoad();
+    processPendingSize();
 }
 
-bool ModuleScenes::unregisterScene(uint32_t id)
+void ModuleScenes::render()
 {
-    const auto it = scenes.find(id);
-    if (it == scenes.end())
-        return false;
-
-    // Make sure the GPU is done with the target before it is released.
-    if (app->getDX12Module())
-        app->getDX12Module()->flush();
-
-    sceneNames.erase(it->second.name);
-    scenes.erase(it);
-    return true;
-}
-
-bool ModuleScenes::unregisterScene(const std::string& name)
-{
-    const uint32_t id = getSceneId(name);
-    return id != INVALID_SCENE_ID && unregisterScene(id);
-}
-
-SceneRenderTarget* ModuleScenes::getScene(uint32_t id)
-{
-    auto it = scenes.find(id);
-    return it != scenes.end() ? &it->second.target : nullptr;
-}
-
-
-const SceneRenderTarget* ModuleScenes::getScene(uint32_t id) const
-{
-    auto it = scenes.find(id);
-    return it != scenes.end() ? &it->second.target : nullptr;
-}
-
-SceneRenderTarget* ModuleScenes::getScene(const std::string& name)
-{
-    return getScene(getSceneId(name));
-}
-
-
-const SceneRenderTarget* ModuleScenes::getScene(const std::string& name) const
-{
-    return getScene(getSceneId(name));
-}
-
-uint32_t ModuleScenes::getSceneId(const std::string& name) const
-{
-    for (const auto& [id, entry] : scenes)
-    {
-        if (entry.name == name)
-            return id;
-    }
-    return INVALID_SCENE_ID;
-}
-
-std::vector<std::string> ModuleScenes::getSceneNames() const
-{
-    std::vector<std::string> names;
-    names.reserve(sceneNames.size());
-    for (const auto& entry : sceneNames | std::views::keys)
-        names.push_back(entry);
-    return names;
-}
-
-std::vector<uint32_t> ModuleScenes::getSceneIds() const
-{
-    std::vector<uint32_t> ids;
-    ids.reserve(scenes.size());
-    for (const auto& [id, entry] : scenes)
-        ids.push_back(id);
-    return ids;
-}
-
-bool ModuleScenes::ensureSceneSize(uint32_t id, UINT width, UINT height)
-{
-    SceneRenderTarget* target = getScene(id);
-    if (!target || width == 0 || height == 0)
-        return false;
-
-    if (target->isValid() && target->getWidth() == width && target->getHeight() == height)
-        return true;
-
-
-    if (target->isValid() &&
-        std::abs(static_cast<int>(target->getWidth()) - static_cast<int>(width)) < RESIZE_THRESHOLD &&
-        std::abs(static_cast<int>(target->getHeight()) - static_cast<int>(height)) < RESIZE_THRESHOLD)
-        return true;
+    if (!active)
+        return;
 
     ModuleD3D12* d3d12 = app->getDX12Module();
     if (!d3d12)
+        return;
+
+    ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
+    commandList->Reset(d3d12->getCommandAllocator(), nullptr);
+    BEGIN_EVENT(commandList, "Scene Render Start");
+    // ---- Scene pass (renders into the scene's own offscreen target) ----
+    active->render(commandList);
+
+    END_EVENT(commandList);
+    // ---- Back buffer pass: clear, then let ImGui draw the scene texture ----
+    const LONG width = static_cast<LONG>(d3d12->getWindowWidth());
+    const LONG height = static_cast<LONG>(d3d12->getWindowHeight());
+
+    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+        d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    commandList->ResourceBarrier(1, &barrier);
+
+    D3D12_VIEWPORT viewport{
+        .TopLeftX = 0.0, .TopLeftY = 0.0,
+        .Width = static_cast<float>(width), .Height = static_cast<float>(height),
+        .MinDepth = 0.0, .MaxDepth = 1.0
+    };
+    D3D12_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
+
+    float clearColor[] = {0.1f, 0.1f, 0.1f, 1.0f};
+    D3D12_CPU_DESCRIPTOR_HANDLE rt = d3d12->getRenderTargetDescriptor();
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    commandList->OMSetRenderTargets(1, &rt, false, nullptr);
+    commandList->ClearRenderTargetView(rt, clearColor, 0, nullptr);
+
+    d3d12->getImGUI()->record(commandList);
+
+    barrier = CD3DX12_RESOURCE_BARRIER::Transition(
+        d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+    commandList->ResourceBarrier(1, &barrier);
+
+    if (SUCCEEDED(commandList->Close()))
+    {
+        ID3D12CommandList* commandLists[] = {commandList};
+        d3d12->getDrawCommandQueue()->ExecuteCommandLists(UINT(std::size(commandLists)), commandLists);
+    }
+}
+
+bool ModuleScenes::cleanUp()
+{
+    return unloadScene();
+}
+
+void ModuleScenes::registerScene(const std::string& name, std::function<std::unique_ptr<Scene>()> factory)
+{
+    if (name.empty() || !factory || factories.contains(name))
+        return;
+
+    sceneNames.push_back(name);
+    factories.emplace(name, std::move(factory));
+}
+
+void ModuleScenes::requestLoadScene(const std::string& name)
+{
+    if (name == activeName)
+        return;
+    pendingSceneName = name;
+}
+
+void ModuleScenes::requestSceneSize(UINT width, UINT height)
+{
+    pendingWidth = width;
+    pendingHeight = height;
+}
+
+void ModuleScenes::processPendingSize()
+{
+    if (pendingWidth == 0 || pendingHeight == 0)
+        return;
+
+    const UINT width = pendingWidth;
+    const UINT height = pendingHeight;
+    pendingWidth = 0;
+    pendingHeight = 0;
+
+    if (active)
+        active->ensureSize(width, height);
+}
+
+void ModuleScenes::processPendingLoad()
+{
+    if (pendingSceneName.empty())
+        return;
+
+    const std::string name = pendingSceneName;
+    pendingSceneName.clear();
+    loadScene(name);
+}
+
+bool ModuleScenes::loadScene(const std::string& name)
+{
+    if (active && name == activeName)
+        return true;
+
+    const auto it = factories.find(name);
+    if (it == factories.end())
         return false;
 
-    d3d12->flush();
-    return target->create(d3d12->getDevice(), d3d12->getImGUI(), width, height);
+    unloadScene();
+
+    std::unique_ptr<Scene> scene = it->second();
+    if (!scene || !scene->init())
+        return false;
+
+    active = std::move(scene);
+    activeName = name;
+    return true;
+}
+
+bool ModuleScenes::unloadScene()
+{
+    if (!active)
+        return true;
+
+    // Make sure the GPU is done with the target before it is released.
+    if (app && app->getDX12Module())
+        app->getDX12Module()->flush();
+
+    active->destroy();
+    active.reset();
+    activeName.clear();
+    return true;
 }

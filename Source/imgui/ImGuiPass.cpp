@@ -31,8 +31,16 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
         descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
         // Slot 0 is kept for the font atlas (legacy single SRV mode).
-        cpuTextHandle = heapCpuStart;
-        gpuTextHandle = heapGpuStart;
+        cpuTextHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(heapCpuStart, FONT_TEXTURE_SLOT, descriptorSize);
+        gpuTextHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(heapGpuStart, FONT_TEXTURE_SLOT, descriptorSize);
+    }
+
+    if (heap)
+    {
+        // Reserve slot 0 for the font atlas; the other slots are pooled.
+        const UINT fontSlotHandle = slotHandles.allocHandle();
+        IM_ASSERT(fontSlotHandle != 0 && slotHandles.indexFromHandle(fontSlotHandle) == FONT_TEXTURE_SLOT);
+        (void)fontSlotHandle;
     }
 
     // Setup Dear ImGui context
@@ -60,11 +68,11 @@ ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HAND
     // new version way
     ImGui_ImplDX12_Init(&init_info);
 
-    FILE* fp = fopen("c:\\Windows\\Fonts\\segoeui.ttf", "r");
+    FILE* fp = fopen(R"(c:\Windows\Fonts\segoeui.ttf)", "r");
     if (fp)
     {
         fclose(fp);
-        io.Fonts->AddFontFromFileTTF("c:\\Windows\\Fonts\\segoeui.ttf", 18.0f);
+        io.Fonts->AddFontFromFileTTF(R"(c:\Windows\Fonts\segoeui.ttf)", 18.0f);
     }
     else
     {
@@ -84,6 +92,9 @@ ImGuiPass::~ImGuiPass()
 
 void ImGuiPass::startFrame()
 {
+    if (ModuleD3D12* d3d12 = app->getDX12Module())
+        slotHandles.collectGarbage(d3d12->getLastCompletedFrame());
+
     // imgui new frame
     ImGui_ImplDX12_NewFrame();
     ImGui_ImplWin32_NewFrame();
@@ -115,13 +126,36 @@ void ImGuiPass::record(ID3D12GraphicsCommandList* commandList) const
 UINT ImGuiPass::allocTextureSlot()
 {
     IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to allocate texture slots");
-    IM_ASSERT(nextTextureSlot < MAX_TEXTURES && "ImGuiPass descriptor heap is full");
-    return nextTextureSlot++;
+    if (!heap)
+        return 0;
+
+    const UINT slotHandle = slotHandles.allocHandle();
+    if (slotHandle)
+        IM_ASSERT(slotHandles.indexFromHandle(slotHandle) != FONT_TEXTURE_SLOT);
+    return slotHandle;
 }
 
-void ImGuiPass::updateTextureSRV(UINT slot, ID3D12Resource* resource, DXGI_FORMAT format)
+void ImGuiPass::releaseTextureSlot(UINT slotHandle)
 {
-    IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to create texture SRVs");
+    if (!slotHandle)
+        return;
+
+    IM_ASSERT(slotHandles.validHandle(slotHandle));
+    if (slotHandles.validHandle(slotHandle))
+        slotHandles.deferRelease(slotHandle, app->getDX12Module()->getFrameIdx());
+}
+
+void ImGuiPass::updateTextureSRV(UINT slotHandle, ID3D12Resource* resource, DXGI_FORMAT format)
+{
+    assert(heap && "ImGuiPass needs to own its descriptor heap to create texture SRVs");
+    if (!heap)
+        return;
+
+    IM_ASSERT(slotHandles.validHandle(slotHandle));
+    if (!slotHandles.validHandle(slotHandle))
+        return;
+
+    const UINT slot = slotHandles.indexFromHandle(slotHandle);
     IM_ASSERT(slot < MAX_TEXTURES);
 
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
@@ -136,9 +170,17 @@ void ImGuiPass::updateTextureSRV(UINT slot, ID3D12Resource* resource, DXGI_FORMA
         CD3DX12_CPU_DESCRIPTOR_HANDLE(heapCpuStart, slot, descriptorSize));
 }
 
-D3D12_GPU_DESCRIPTOR_HANDLE ImGuiPass::getTextureSRV(UINT slot) const
+D3D12_GPU_DESCRIPTOR_HANDLE ImGuiPass::getTextureSRV(UINT slotHandle) const
 {
     IM_ASSERT(heap && "ImGuiPass needs to own its descriptor heap to return texture SRVs");
+    if (!heap)
+        return {};
+
+    IM_ASSERT(slotHandles.validHandle(slotHandle));
+    if (!slotHandles.validHandle(slotHandle))
+        return {};
+
+    const UINT slot = slotHandles.indexFromHandle(slotHandle);
     IM_ASSERT(slot < MAX_TEXTURES);
     return CD3DX12_GPU_DESCRIPTOR_HANDLE(heapGpuStart, slot, descriptorSize);
 }

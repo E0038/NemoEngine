@@ -1,64 +1,60 @@
 #pragma once
 #include "Globals.h"
 #include "Module.h"
-#include "SceneRenderTarget.h"
+#include "core/Scene.h"
 
-#include <map>
+#include <functional>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 /**
- * Registry of offscreen scenes. Exercises/rendering modules register a scene
- * with a name and render into it; the UI module lists the registered scenes and
- * displays them through ImGui::Image().
+ * Loads a single Scene at a time and renders it into an offscreen target that the
+ * UI displays through ImGui::Image(). Switching scenes destroys the current scene
+ * (and its GPU resources) and loads the requested one.
  */
 class ModuleScenes : public Module
 {
 public:
-    static constexpr uint32_t INVALID_SCENE_ID = 0;
-    // Used to avoid recreating (and flushing) for every pixel, 16px was just a guess adjust if necessary
-    static constexpr uint32_t RESIZE_THRESHOLD = 16;
+    bool init() override;
+    void update() override;
+    void preRender() override;
+    void render() override;
     bool cleanUp() override;
 
     /**
-     * Registers a new scene with an automatically assigned id.
-     * @return the new scene id, or INVALID_SCENE_ID on failure
+     * Registers a scene factory so it becomes selectable in the UI.
      */
-    uint32_t registerScene(const std::string& name, UINT width, UINT height);
+    void registerScene(const std::string& name, std::function<std::unique_ptr<Scene>()> factory);
 
     /**
-     * Registers a new scene with an explicit id.
-     * @return the scene id, or INVALID_SCENE_ID if the id/name are already used
+     * Queues a scene switch. The actual load/unload happens at the start of the
+     * next preRender, outside of the ImGui UI building.
      */
-    uint32_t registerScene(uint32_t id, const std::string& name, UINT width, UINT height);
-    bool unregisterScene(uint32_t id);
-    bool unregisterScene(const std::string& name);
-
-    [[nodiscard]] SceneRenderTarget* getScene(uint32_t id);
-    [[nodiscard]] const SceneRenderTarget* getScene(uint32_t id) const;
-    [[nodiscard]] SceneRenderTarget* getScene(const std::string& name);
-    [[nodiscard]] const SceneRenderTarget* getScene(const std::string& name) const;
-
-    [[nodiscard]] uint32_t getSceneId(const std::string& name) const;
-    [[nodiscard]] std::vector<std::string> getSceneNames() const;
-    [[nodiscard]] std::vector<uint32_t> getSceneIds() const;
-    [[nodiscard]] size_t getSceneCount() const { return scenes.size(); }
-
+    void requestLoadScene(const std::string& name);
 
     /**
-     * Recreates the scene target if its size differs from the request.
-     * Waits for the GPU before releasing the old resources.
+     * Queues a resize of the active scene target. The resize is applied in
+     * preRender, after the UI has reported the new content size.
      */
-    bool ensureSceneSize(uint32_t id, UINT width, UINT height);
+    void requestSceneSize(UINT width, UINT height);
+
+    [[nodiscard]] const std::vector<std::string>& getAvailableSceneNames() const { return sceneNames; }
+    [[nodiscard]] Scene* getActiveScene() const { return active.get(); }
+    [[nodiscard]] const std::string& getActiveSceneName() const { return activeName; }
 
 private:
-    struct Entry
-    {
-        std::string name;
-        SceneRenderTarget target;
-    };
+    bool loadScene(const std::string& name);
+    bool unloadScene();
+    void processPendingLoad();
+    void processPendingSize();
 
-    std::map<uint32_t, Entry> scenes;
-    std::unordered_map<std::string, uint32_t> sceneNames;
-    uint32_t nextSceneId = 1;
+    std::unordered_map<std::string, std::function<std::unique_ptr<Scene>()>> factories;
+    std::vector<std::string> sceneNames;
+    std::unique_ptr<Scene> active;
+    std::string activeName;
+    std::string pendingSceneName;
+    UINT pendingWidth = 0;
+    UINT pendingHeight = 0;
 };

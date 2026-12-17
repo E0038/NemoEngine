@@ -4,24 +4,32 @@
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleResources.h"
+#include "dx12/ModuleSampler.h"
 #include "dx12/ModuleScenes.h"
 #include "dx12/ModuleShaderDescriptors.h"
-#include "exercises/Assignment1.h"
+#include "dx12/ModuleTargetDescriptors.h"
+
+#include "scenes/Assignment1Scene.h"
+
 #include "imgui/ModuleUI.h"
 #include "input/ModuleInput.h"
 
 
 Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
 {
+    //register modules
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
+    modules.push_back(targetDescriptors = new ModuleTargetDescriptors());
     modules.push_back(resources = new ModuleResources());
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());
     modules.push_back(camera = new ModuleCamera());
     modules.push_back(samplers = new ModuleSampler());
     modules.push_back(sceneModule = new ModuleScenes());
     modules.push_back(ui = new ModuleUI());
-    modules.push_back(new Assignment1());
+
+    //register Scene loaders
+    sceneModule->registerScene("Assignment 1", [] { return std::make_unique<Assignment1Scene>(); });
 
 }
 

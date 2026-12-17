@@ -2,7 +2,7 @@
 # Licensed under the MIT License.
 
 cmake_minimum_required (VERSION 3.21)
-
+set(MSVC_VERSION VS 17.0) # set to 2022 to match VS build, this is make the precompiled header compatible.
 if(POLICY CMP0162)
    cmake_policy(SET CMP0162 NEW)
 endif()

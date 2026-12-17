@@ -4,29 +4,40 @@
 class ImGuiPass;
 
 /**
-Class to hold the required resources to render a scene in a ImGui window.
+ * GPU resources needed to render a Scene offscreen and display it inside an
+ * ImGui window. A Scene owns one of these; only one scene is loaded at a time.
+ * RTV/DSV descriptors are pooled in ModuleTargetDescriptors and the texture SRV
+ * slot is pooled in ImGuiPass. Old resources and descriptor slots are released
+ * through ModuleResources' deferred free queue, so resizing never has to flush
+ * the GPU.
  */
-class SceneRenderTarget
+class RenderTarget
 {
 public:
+    // Avoids recreating (and releasing) for tiny size changes.
+    static constexpr UINT RESIZE_THRESHOLD = 16;
 
     /**
-     * Creates the color/depth resources.
-     * The caller is responsible for waiting for the GPU (ModuleD3D12::flush())
-     * before releasing resources that may still be in use.
+     * Creates the color/depth resources and their views.
      */
     bool create(ID3D12Device5* device, ImGuiPass* imGuiPass, UINT width, UINT height);
+
+    /**
+     * Releases the target's resources, descriptors and ImGui texture slot.
+     * GPU resources and shader-visible descriptors are deferred until the GPU
+     * has finished the frame they were last used in.
+     */
+    void destroy();
 
     /**
      * Transitions the texture to RENDER_TARGET.
      */
     void begin(ID3D12GraphicsCommandList* commandList) const;
     /**
-     * Transitions the texture back.
+     * Transitions the texture back to PIXEL_SHADER_RESOURCE.
      */
     void end(ID3D12GraphicsCommandList* commandList) const;
 
-    // [[nodiscard]] ID3D12Resource* getColor() const { return color.Get(); }
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getRTV() const;
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getDSV() const;
     [[nodiscard]] ImTextureID getTextureID() const { return gpuSrv.ptr; }
@@ -34,7 +45,7 @@ public:
     [[nodiscard]] UINT getHeight() const { return height; }
     [[nodiscard]] float getAspectRatio() const
     {
-        //prevent div by zero if the dimensions are not set.
+        // prevent div by zero if the dimensions are not set.
         return height != 0 ? static_cast<float>(width) / static_cast<float>(height) : 1.0f;
     }
     [[nodiscard]] bool isValid() const { return color != nullptr; }
@@ -45,10 +56,10 @@ private:
 
     ComPtr<ID3D12Resource> color;
     ComPtr<ID3D12Resource> depth;
-    ComPtr<ID3D12DescriptorHeap> rtvHeap;
-    ComPtr<ID3D12DescriptorHeap> dsvHeap;
-    UINT srvSlot = 0;
     D3D12_GPU_DESCRIPTOR_HANDLE gpuSrv = {};
+    UINT rtvHandle = 0;
+    UINT dsvHandle = 0;
+    UINT slotHandle = 0;
     UINT width = 0;
     UINT height = 0;
 };

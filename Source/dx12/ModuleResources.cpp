@@ -20,6 +20,39 @@ bool ModuleResources::init()
     return ok;
 }
 
+void ModuleResources::preRender()
+{
+    if (ModuleD3D12* d3d12 = app->getDX12Module())
+        collectGarbage(d3d12->getLastCompletedFrame());
+}
+
+bool ModuleResources::cleanUp()
+{
+    if (ModuleD3D12* d3d12 = app->getDX12Module())
+        d3d12->flush();
+    deferredReleases.clear();
+    return true;
+}
+
+void ModuleResources::deferRelease(ComPtr<ID3D12Resource> resource, uint64_t frameNumber)
+{
+    if (!resource)
+        return;
+    deferredReleases.push_back({ std::move(resource), frameNumber });
+}
+
+void ModuleResources::collectGarbage(uint64_t lastCompletedFrame)
+{
+    auto it = deferredReleases.begin();
+    while (it != deferredReleases.end())
+    {
+        if (it->frameNumber <= lastCompletedFrame)
+            it = deferredReleases.erase(it);
+        else
+            ++it;
+    }
+}
+
 ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, size_t size, const char* name) const
 {
     if (size == 0) size = sizeof(data);

@@ -2,7 +2,7 @@ add_subdirectory(Source/3rdParty/DirectXTex)
 
 set(CMAKE_WIN32_EXECUTABLE ON)
 set(CMAKE_CXX_COMPILER_ID "MSVC")
-set(MSVC_VERSION VS 18.0)
+set(MSVC_VERSION VS 18.0) #17 2022 18: 2026
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -57,39 +57,13 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/util/SimpleMath.inl
         Source/targetver.h
 
+#       Directx12 modules
         Source/dx12/ModuleD3D12.cpp
         Source/dx12/ModuleD3D12.h
         Source/dx12/ModuleResources.cpp
         Source/dx12/ModuleResources.h
-
-        Source/input/ModuleInput.cpp
-        Source/input/ModuleInput.h
-        Source/input/GamePad.cpp
-        Source/input/GamePad.h
-        Source/input/Keyboard.cpp
-        Source/input/Keyboard.h
-        Source/input/Mouse.cpp
-        Source/input/Mouse.h
-
-        Source/imgui/ImGuiPass.cpp
-        Source/imgui/ImGuiPass.h
-        Source/imgui/ModuleUI.cpp
-        Source/imgui/ModuleUI.h
-
-#        We don't need to compile all exercises for the relese this might reduce some size
-#        todo migrate the exercises to work as scene in the new selector
-#        Source/exercises/Exercise1.cpp
-#        Source/exercises/Exercise1.h
-#        Source/exercises/Exercise2.cpp
-#        Source/exercises/Exercise2.h
-#        Source/exercises/Exercise3.cpp
-#        Source/exercises/Exercise3.h
-#        Source/exercises/Exercise4.cpp
-#        Source/exercises/Exercise4.h
-
-        Source/exercises/Assignment1.cpp
-        Source/exercises/Assignment1.h
-
+        Source/dx12/ModuleTargetDescriptors.cpp
+        Source/dx12/ModuleTargetDescriptors.h
         Source/dx12/ModuleShaderDescriptors.cpp
         Source/dx12/ModuleShaderDescriptors.h
         Source/dx12/ModuleSampler.cpp
@@ -100,11 +74,34 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ModuleCamera.h
         Source/dx12/ModuleScenes.cpp
         Source/dx12/ModuleScenes.h
-        Source/dx12/SceneRenderTarget.cpp
-        Source/dx12/SceneRenderTarget.h
+        Source/dx12/RenderTarget.cpp
+        Source/dx12/RenderTarget.h
 
-        Source/Application.h
-        Source/Application.cpp
+        #core game objects new files WIP
+        Source/core/GameObject.h
+        Source/core/Scene.cpp
+        Source/core/Scene.h
+        Source/core/Model.cpp
+        Source/core/Model.h
+        Source/core/Light.cpp
+        Source/core/Light.h
+        Source/core/Material.cpp
+        Source/core/Material.h
+
+        Source/input/ModuleInput.cpp
+        Source/input/ModuleInput.h
+        Source/input/GamePad.cpp
+        Source/input/GamePad.h
+        Source/input/Keyboard.cpp
+        Source/input/Keyboard.h
+        Source/input/Mouse.cpp
+        Source/input/Mouse.h
+
+#        UI
+        Source/imgui/ImGuiPass.cpp
+        Source/imgui/ImGuiPass.h
+        Source/imgui/ModuleUI.cpp
+        Source/imgui/ModuleUI.h
         # imgui backend
         Source/3rdParty/imgui-docking/imgui.cpp
         Source/3rdParty/imgui-docking/imgui_draw.cpp
@@ -113,10 +110,11 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
 
-        #core editor objects new files WIP
-        Source/core/GameObject.h
-        Source/core/Scene.cpp
-        Source/core/Scene.h
+        Source/scenes/Assignment1Scene.cpp
+        Source/scenes/Assignment1Scene.h
+
+        Source/Application.h
+        Source/Application.cpp
 
         # TODO : impl
 #        Source/dx12/module/ModuleRingBuffer.cpp

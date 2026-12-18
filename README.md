@@ -9,23 +9,27 @@ This project is licensed under the GPLv3 License - see the [LICENSE](LICENSE.md)
 The project is structured as follows:
 - Source: Contains the source code for the engine.
 - Source/dx12: Contains the DirectX 12 specific code for the engine.
-- Source/3rParty: Contains vendored third party libraries used by the engine that are not managed by vcpkg.
+- Source/3rdParty: Contains vendored third party libraries used by the engine.
 - Game: Contains the assets for the engine to run
 - CMakeLists.txt: Contains the build configuration for the engine
 
 ## Getting Started
-To build you can choose 2 ways to build the project one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way for me, it's with cmake but the class requirement say that should work with VS, so I leave both to be able to build from outside VS.
+To build you can choose 2 ways to build the project one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way for me, it's with cmake but the class requirement say that should work with VS, so I leave both for now.
+
+All extra dependencies are fetched automatically by CMake (DirectXMath and WinPixEventRuntime)
 
 To get started, clone the repository and with the submodules using git:
 ````
-git clone https://github.com/E0038/UpcEngine.git
+git clone https://github.com/E0038/NemoEngine.git
 ````
-to build with cmake
-````
-vcpkg install
-cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=<VCPKG_ROOT>\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows
-````
-to build with Visual Studio open the solution file located in the Sources.
+## Building
+### With Cmake (non Visual Studio editors or automated builds)
+- Configure and build manually:
+  ```
+  cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+  ```
+### With Visual Studio
+- Open `Source/Engine.sln` in Visual Studio.
 
 ## Notes
 

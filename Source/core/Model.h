@@ -8,7 +8,7 @@ class Model:public GameObject
 {
 
 public:
-    static bool load(std::string assetFileName);
+    bool load(const std::string& assetFileName);
 
 
     bool hasMaterials() const

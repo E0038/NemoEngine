@@ -15,10 +15,10 @@ public:
     };
 
     virtual ~GameObject() = default;
-    virtual bool init() = 0;
-    virtual void update() = 0;
-    virtual void render() = 0;
-    virtual bool destroy() = 0;
+    virtual bool init(){return true;};
+    virtual void update(){};
+    virtual void render(){};
+    virtual bool destroy(){};
 
 
     [[nodiscard]] virtual ObjectType getType() const

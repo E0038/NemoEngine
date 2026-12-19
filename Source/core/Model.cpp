@@ -7,9 +7,8 @@
 #define TINYGLTF_IMPLEMENTATION /* Only in one of the includes */
 #include "tiny_gltf.h"
 
-bool Model::load(std::string assetFileName)
+bool Model::load(const std::string& assetFileName)
 {
-
     auto fp = std::filesystem::path(assetFileName);
     auto ext = fp.extension();
     tinygltf::TinyGLTF gltfContext;
@@ -24,12 +23,12 @@ bool Model::load(std::string assetFileName)
         loadOk = gltfContext.LoadBinaryFromFile(&model, &error,&warning, assetFileName);
     }else
     {
-        LOG("Error unrecognized model format %s: %s", assetFileName, error.c_str());
+        LOG("Error unrecognized model format %s: %s", assetFileName.c_str(), error.c_str());
         return false;
     }
     // For .glb files, use LoadBinaryFromFile with the same arguments
     if (!warning.empty())
-        LOG("Warning loading %s: %s", assetFileName, warning.c_str());
+        LOG("Warning loading %s: %s", assetFileName.c_str(), warning.c_str());
     if (loadOk)
     {
         // Load model implementation

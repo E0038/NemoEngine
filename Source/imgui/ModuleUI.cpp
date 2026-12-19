@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include "Application.h"
-#include "../dx12/RenderTarget.h"
+#include "dx12/RenderTarget.h"
 #include "core/Scene.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleScenes.h"
@@ -345,15 +345,16 @@ void ModuleUI::SceneOptionsUI()
         ImGui::ColorEdit3("Specular Colour", &sceneOptions.materialSpecularColor.x, kColorEditFlags);
         ImGui::InputFloat("shininess", &sceneOptions.shininess, 0.0f, 0.0f, "%.3f");
     }
-    ImGui::PopItemWidth();
 
-    ImGui::PopStyleColor(6);
     ImGui::End();
 }
 
 
 void ModuleUI::startUIComponents()
 {
+    // Allow dragging ImGui windows only from their title bar, so clicking on the
+    // scene view (and its gizmo) doesn't start moving the window instead.
+    ImGui::GetIO().ConfigWindowsMoveFromTitleBarOnly = true;
     ImGuizmo::BeginFrame();
     MainMenuUI();
     DockingUI();

@@ -1,8 +1,5 @@
 #include "Globals.h"
 #include "Assignment1Scene.h"
-
-#include <cmath>
-
 #include "Application.h"
 #include "dx12/ModuleCamera.h"
 #include "dx12/debug/DebugDrawPass.h"
@@ -82,8 +79,6 @@ bool Assignment1Scene::init_createPSOInput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& p
 
 bool Assignment1Scene::init()
 {
-    auto device = app->getDX12Module()->getDevice();
-
     Vertex vertexData[6] =
     {
         {.position = Vector3(-1.0f, -1.0f, 0.0f), .uv = Vector2(-0.2f, 1.2f)},
@@ -122,11 +117,6 @@ bool Assignment1Scene::init()
 
     if (ok)
     {
-        debugDrawPass = std::make_unique<DebugDrawPass>(device, app->getDX12Module()->getDrawCommandQueue());
-    }
-
-    if (ok)
-    {
         auto d3d12 = app->getDX12Module();
         ok = renderTarget.create(d3d12->getDevice(), d3d12->getImGUI(),
                                  d3d12->getWindowWidth(), d3d12->getWindowHeight());
@@ -139,8 +129,9 @@ void Assignment1Scene::drawUI()
 {
     ImGui::SetNextWindowSize(ImVec2(250, 150), ImGuiCond_FirstUseEver);
     ImGui::Begin("Texture Options");
-    ImGui::Checkbox("Show grid", &showGrid);
-    ImGui::Checkbox("Show axis", &showAxis);
+    //moved to a global ui
+    // ImGui::Checkbox("Show grid", &showGrid);
+    // ImGui::Checkbox("Show axis", &showAxis);
     ImGui::Combo("Sampler", &samplerType, "Linear/Wrap\0Point/Wrap\0Linear/Clamp\0Point/Clamp\0",
                  ModuleSampler::SampleTypes::MAX_SAMPLERS);
     ImGui::Combo("Texture", &selectedTexture, "Dog\0Wood(no mipmaps)\0", 2);
@@ -198,24 +189,22 @@ void Assignment1Scene::render(ID3D12GraphicsCommandList* commandList)
     commandList->DrawInstanced(6, 1, 0, 0);
 
     //debug draw
-    if (showGrid)
+    if (app->getUI()->getSceneOptions().flags & ModuleUI::SCENE_SHOW_GRID)
         dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
-    if (showAxis)
+    if (app->getUI()->getSceneOptions().flags & ModuleUI::SCENE_SHOW_AXIS)
     {
         Matrix axisMat = Matrix(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(-1.0f, -1.0f, 0));
         dd::axisTriad(ddConvert(axisMat), 0.1f, 1.0f);
     }
 
-    debugDrawPass->record(commandList, static_cast<uint32_t>(width), static_cast<uint32_t>(height), view, proj);
+    app->getDX12Module()->getDebugDraw()->record(commandList, static_cast<uint32_t>(width), static_cast<uint32_t>(height), view, proj);
 
     renderTarget.end(commandList);
 }
 
 void Assignment1Scene::update()
 {
-    bool f_pressed = Keyboard::Get().GetState().F;
-
-    if (f_pressed)
+    if (bool f_pressed = Keyboard::Get().GetState().F)
     {
         auto camera = app->getCamera();
         camera->moveAt(Vector3(0, 5.0f, 5.0f));
@@ -225,8 +214,6 @@ void Assignment1Scene::update()
 bool Assignment1Scene::destroy()
 {
     renderTarget.destroy();
-
-    debugDrawPass.reset();
     shaderTable.reset();
     otherTexture.Reset();
     dogTexture.Reset();

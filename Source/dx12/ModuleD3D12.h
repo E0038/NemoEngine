@@ -4,6 +4,7 @@
 
 #include "imgui/ImGuiPass.h"
 #include "Module.h"
+#include "debug/DebugDrawPass.h"
 
 
 class ModuleD3D12 : public Module
@@ -46,7 +47,8 @@ public:
 
     [[nodiscard]] ImGuiPass* getImGUI() const { return imGui; }
     void flush();
-    [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const { return drawCommandQueue.Get(); };
+    [[nodiscard]] ID3D12CommandQueue* getCommandQueue() const { return drawCommandQueue.Get(); }
+    [[nodiscard]] DebugDrawPass* getDebugDraw() const { return debugDrawPass.get(); }
     [[nodiscard]] ComPtr<ID3D12Resource> getDepthStencilBuffer() { return depthStencilBuffer; }
     [[nodiscard]] ComPtr<ID3D12DescriptorHeap> getDepthDescriptor() { return depthDescriptorHeap; }
 
@@ -86,5 +88,5 @@ private:
     unsigned lastCompletedFrame = 0;
     int allowTearing = 0;
     HANDLE drawEvent = nullptr;
-
+    std::unique_ptr<DebugDrawPass> debugDrawPass;
 };

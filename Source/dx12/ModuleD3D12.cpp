@@ -2,6 +2,7 @@
 #include "Application.h"
 #include "ModuleD3D12.h"
 #include "ModuleCamera.h"
+#include "debug/DebugDrawPass.h"
 
 bool ModuleD3D12::init()
 {
@@ -18,7 +19,8 @@ bool ModuleD3D12::init()
     ck = ck && enableDebug();
 #endif
     ck = ck && createDrawCommandQueue();
-
+    //moved here instead the Exercise so it's shared between scenes
+    debugDrawPass = std::make_unique<DebugDrawPass>(device.Get(), drawCommandQueue.Get());
     ck = ck && createSwapChain();
     ck = ck && createRenderTargets();
     ck = ck && createDepthStencil();

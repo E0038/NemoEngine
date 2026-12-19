@@ -36,12 +36,11 @@ include(cmake/shaders.cmake)
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
 #        Source/d3dx12.h
+        Source/Application.h
+        Source/Application.cpp
         Source/Engine.rc
         Source/Engine.cpp
         Source/Engine.h
-        Source/dx12/debug/debug_draw.hpp
-        Source/dx12/debug/DebugDrawPass.cpp
-        Source/dx12/debug/DebugDrawPass.h
 
         Source/framework.h
         Source/Globals.cpp
@@ -54,6 +53,9 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/util/SimpleMath.cpp
         Source/dx12/util/SimpleMath.h
         Source/dx12/util/SimpleMath.inl
+        Source/dx12/debug/debug_draw.hpp
+        Source/dx12/debug/DebugDrawPass.cpp
+        Source/dx12/debug/DebugDrawPass.h
         Source/targetver.h
 
 #       Directx12 modules
@@ -108,12 +110,16 @@ add_executable(${PROJECT_NAME} WIN32
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
+        # ImGuizmo
+        Source/3rdParty/ImGuizmo/ImGuizmo.cpp
+        Source/3rdParty/ImGuizmo/ImGuizmo.h
 
         Source/scenes/Assignment1Scene.cpp
         Source/scenes/Assignment1Scene.h
 
-        Source/Application.h
-        Source/Application.cpp
+
+#        Source/scenes/DuckScene.cpp
+#        Source/scenes/DuckScene.h
 
         # TODO : impl
 #        Source/dx12/module/ModuleRingBuffer.cpp
@@ -142,6 +148,7 @@ set_source_files_properties(
         Source/3rdParty/imgui-docking/imgui_widgets.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_dx12.cpp
         Source/3rdParty/imgui-docking/backends/imgui_impl_win32.cpp
+        Source/3rdParty/ImGuizmo/ImGuizmo.cpp
         Source/dx12/util/SimpleMath.cpp
         Source/input/GamePad.cpp
         Source/dx12/debug/DebugDrawPass.cpp

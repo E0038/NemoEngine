@@ -32,9 +32,6 @@ private:
     ComPtr<ID3D12RootSignature> rootSignature;
     ComPtr<ID3D12PipelineState> pso;
 
-    std::unique_ptr<DebugDrawPass> debugDrawPass;
-    bool showAxis = true;
-    bool showGrid = true;
     int samplerType = ModuleSampler::SampleTypes::LINEAR_WRAP;
     int selectedTexture = 0;
 };

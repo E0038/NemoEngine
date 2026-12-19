@@ -8,16 +8,16 @@
 
 class Model;
 
-//Virtual base class for Scenes future exercises will be using implementing this class instead of the current Module way
+//Base class for Scenes future exercises will be using implementing this class instead of the current Module way
 class Scene
 {
 public:
     virtual ~Scene() = default;
 
     virtual bool init() = 0;
-    virtual void update() = 0;
+    virtual void update(){};
     virtual void render(ID3D12GraphicsCommandList* commandList) = 0;
-    virtual bool destroy() = 0;
+    virtual bool destroy() { return true; };
 
     /**
      * Draws scene specific extra ImGui components.
@@ -38,6 +38,8 @@ public:
      * @return vector of Light*
      */
     [[nodiscard]] virtual std::vector<Light*> getLights() const =0;
+    [[nodiscard]] virtual Light* getGlobalLight() const { return nullptr;};
+
     /**
      * Return all models in the scene in no particular order
      * @return vector of Model*
@@ -55,7 +57,7 @@ public:
      * The old resources are released through ModuleResources' deferred queue,
      * so this does not stall the GPU.
      */
-    bool ensureSize(uint32_t width, uint32_t height);
+    virtual bool ensureSize(uint32_t width, uint32_t height);
 
 protected:
     RenderTarget renderTarget;

@@ -9,6 +9,8 @@
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleScenes.h"
 #include "3rdParty/ImGuizmo/ImGuizmo.h"
+#include "core/Model.h"
+#include "dx12/ModuleCamera.h"
 
 namespace
 {
@@ -21,85 +23,41 @@ namespace
     };
 
     HardwareInfo gHardwareInfo;
+    //todo maybe compact all this booleans into binary flags.
     bool showHardwareInfo = false;
     bool showAbout = false;
     bool showSceneWindow = true;
-    bool showGizmos = false;
     bool restoreLayout = false;
+    bool showSceneOpt = true;
 
-    enum GIZMO_OPERATION
+    struct GizmoState
     {
-        TRANSLATE,
-        ROTATE,
-        SCALE
+        ImGuizmo::OPERATION operation = ImGuizmo::ROTATE;
+        ImGuizmo::MODE mode = ImGuizmo::WORLD;
     };
 
-    enum GIZMO_MODE
-    {
-        LOCAL,
-        WORLD
-    };
+    GizmoState gizmoState;
 
-    void EditTransform(float* cameraView, float* cameraProjection, float* matrix)
+    void EditTransform(ModuleUI::SceneOptions& options, const ImVec2& viewportPos, const ImVec2& viewportSize,
+                       const Matrix& view, const Matrix& projection)
     {
-        static ImGuizmo::OPERATION mCurrentGizmoOperation(ImGuizmo::ROTATE);
-        static ImGuizmo::MODE mCurrentGizmoMode(ImGuizmo::WORLD);
-        if (ImGui::IsKeyPressed(ImGuiKey_T))
-            mCurrentGizmoOperation = ImGuizmo::TRANSLATE;
-        if (ImGui::IsKeyPressed(ImGuiKey_E))
-            mCurrentGizmoOperation = ImGuizmo::ROTATE;
-        if (ImGui::IsKeyPressed(ImGuiKey_R))
-            mCurrentGizmoOperation = ImGuizmo::SCALE;
-        if (ImGui::RadioButton("Translate", mCurrentGizmoOperation == ImGuizmo::TRANSLATE))
-            mCurrentGizmoOperation = ImGuizmo::TRANSLATE;
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Rotate", mCurrentGizmoOperation == ImGuizmo::ROTATE))
-            mCurrentGizmoOperation = ImGuizmo::ROTATE;
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Scale", mCurrentGizmoOperation == ImGuizmo::SCALE))
-            mCurrentGizmoOperation = ImGuizmo::SCALE;
-        float matrixTranslation[3], matrixRotation[3], matrixScale[3];
-        ImGuizmo::DecomposeMatrixToComponents(matrix, matrixTranslation, matrixRotation, matrixScale);
-        ImGui::InputFloat3("Tr", matrixTranslation);
-        ImGui::InputFloat3("Rt", matrixRotation);
-        ImGui::InputFloat3("Sc", matrixScale);
-        ImGuizmo::RecomposeMatrixFromComponents(matrixTranslation, matrixRotation, matrixScale, matrix);
+        const float translation[3] = {options.translation.x, options.translation.y, options.translation.z};
+        const float rotation[3] = {options.rotation.x, options.rotation.y, options.rotation.z};
+        const float scale[3] = {options.scale.x, options.scale.y, options.scale.z};
+        float matrix[16];
+        ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, matrix);
 
-        if (mCurrentGizmoOperation != ImGuizmo::SCALE)
+        ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+        ImGuizmo::SetRect(viewportPos.x, viewportPos.y, viewportSize.x, viewportSize.y);
+
+        if (ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], gizmoState.operation, gizmoState.mode, matrix))
         {
-            if (ImGui::RadioButton("Local", mCurrentGizmoMode == ImGuizmo::LOCAL))
-                mCurrentGizmoMode = ImGuizmo::LOCAL;
-            ImGui::SameLine();
-            if (ImGui::RadioButton("World", mCurrentGizmoMode == ImGuizmo::WORLD))
-                mCurrentGizmoMode = ImGuizmo::WORLD;
+            float editedTranslation[3], editedRotation[3], editedScale[3];
+            ImGuizmo::DecomposeMatrixToComponents(matrix, editedTranslation, editedRotation, editedScale);
+            options.translation = Vector3(editedTranslation[0], editedTranslation[1], editedTranslation[2]);
+            options.rotation = Vector3(editedRotation[0], editedRotation[1], editedRotation[2]);
+            options.scale = Vector3(editedScale[0], editedScale[1], editedScale[2]);
         }
-        static bool useSnap(false);
-        if (ImGui::IsKeyPressed(ImGuiKey_S))
-            useSnap = !useSnap;
-        ImGui::Checkbox("##useSnap", &useSnap);
-        ImGui::SameLine();
-        // vec_t snap;
-        switch (mCurrentGizmoOperation)
-        {
-        case ImGuizmo::TRANSLATE:
-            // snap = config.mSnapTranslation;
-            // ImGui::InputFloat3("Snap", &snap.x);
-            break;
-        case ImGuizmo::ROTATE:
-            // snap = config.mSnapRotation;
-            // ImGui::InputFloat("Angle Snap", &snap.x);
-            break;
-        case ImGuizmo::SCALE:
-            // snap = config.mSnapScale;
-            // ImGui::InputFloat("Scale Snap", &snap.x);
-            break;
-        default:
-            break;
-        }
-        ImGuiIO& io = ImGui::GetIO();
-        ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
-        ImGuizmo::Manipulate(cameraView, cameraProjection, mCurrentGizmoOperation,
-                             mCurrentGizmoMode, matrix, NULL, NULL);
     }
 
     void updateHardwareInfo()
@@ -154,7 +112,7 @@ namespace
     }
 
 
-    void SceneUI()
+    void SceneUI(ModuleUI::SceneOptions& options)
     {
         ModuleScenes* sceneModule = app->getSceneModule();
         if (!sceneModule)
@@ -192,7 +150,20 @@ namespace
                 if (RenderTarget* target = scene->getRenderTarget())
                 {
                     if (target->isValid() && target->getTextureID() != 0)
+                    {
                         ImGui::Image(target->getTextureID(), avail);
+
+                        if ((options.flags & ModuleUI::SCENE_SHOW_GIZMO) && app->getCamera())
+                        {
+                            const ImVec2 imageMin = ImGui::GetItemRectMin();
+                            const ImVec2 imageSize = ImGui::GetItemRectSize();
+                            const Matrix view = app->getCamera()->getViewMatrix();
+                            const Matrix projection = Matrix::CreatePerspectiveFieldOfView(
+                                app->getCamera()->getFov(), target->getAspectRatio(),
+                                app->getCamera()->getNearPlane(), app->getCamera()->getFarPlane());
+                            EditTransform(options, imageMin, imageSize, view, projection);
+                        }
+                    }
                 }
             }
         }
@@ -214,6 +185,7 @@ namespace
             if (ImGui::BeginMenu("Widgets"))
             {
                 ImGui::MenuItem("Scene", nullptr, &showSceneWindow);
+                ImGui::MenuItem("Geometry Viewer Options", nullptr, &showSceneOpt);
                 ImGui::MenuItem("Hardware Info", nullptr, &showHardwareInfo);
                 ImGui::EndMenu();
             }
@@ -255,6 +227,20 @@ namespace
 bool ModuleUI::init()
 {
     updateHardwareInfo();
+    //default options hardcoded, maybe read for the imgui .ini instead
+    sceneOptions = {
+        .flags = SCENE_SHOW_AXIS | SCENE_SHOW_GRID | SCENE_SHOW_GIZMO,
+        .translation = Vector3::Zero,
+        .rotation = Vector3::Zero,
+        .scale = Vector3::One,
+        .lightDirection = Vector3(-0.5f, -0.5f, -0.5f),
+        .normalizeLightDirection = false,
+        .lightColor = Color(1.0f, 1.0f, 1.0f),
+        .ambientLightColor = Color(1.0f, 1.0f, 1.0f),
+        .materialDiffuseColor = Color(1.0f, 1.0f, 1.0f),
+        .materialSpecularColor = Color(0.0f, 0.0f, 0.0f),
+        .shininess = 64.0f,
+    };
     return true;
 }
 
@@ -264,13 +250,118 @@ void DockingUI()
     //todo impl
 }
 
+
+void ModuleUI::SceneOptionsUI()
+{
+    ImGui::SetNextWindowSize(ImVec2(540.0f, 700.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Geometry Viewer Options", &showSceneOpt))
+    {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::Text("FPS: [%.0f], Avg. elapsed (Ms): [%g]",
+                (app->getFPS()), (app->getAvgElapsedMs()));
+    ImGui::Separator();
+
+    ImGui::CheckboxFlags("Show grid", &sceneOptions.flags, SCENE_SHOW_GRID);
+    ImGui::CheckboxFlags("Show axis", &sceneOptions.flags, SCENE_SHOW_AXIS);
+    ImGui::CheckboxFlags("Show guizmo", &sceneOptions.flags, SCENE_SHOW_GIZMO);
+
+    ModuleScenes* sceneModule = app->getSceneModule();
+    Scene* scene = sceneModule->getActiveScene();
+    if (scene)
+    {
+        const std::vector<Model*> models = scene->getModels();
+        Model* firstModel = !models.empty() ? models.front() : nullptr;
+        if (firstModel)
+        {
+            const std::string name = firstModel->getName();
+            ImGui::TextWrapped("Model loaded %s", name.empty() ? "<unnamed>" : name.c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("Model loaded: none");
+        }
+
+        const std::string& sceneName = sceneModule->getActiveSceneName();
+        ImGui::Text("Scene %s with %zu objects and %zu models",
+                    sceneName.empty() ? "<none>" : sceneName.c_str(),
+                    scene->getGameObjects().size(), models.size());
+    }
+    else
+    {
+        ImGui::TextDisabled("No active scene loaded");
+    }
+
+    ImGui::Separator();
+
+    if (!ImGui::GetIO().WantTextInput)
+    {
+        if (ImGui::IsKeyPressed(ImGuiKey_T))
+            gizmoState.operation = ImGuizmo::TRANSLATE;
+        if (ImGui::IsKeyPressed(ImGuiKey_E))
+            gizmoState.operation = ImGuizmo::ROTATE;
+        if (ImGui::IsKeyPressed(ImGuiKey_R))
+            gizmoState.operation = ImGuizmo::SCALE;
+    }
+
+    if (ImGui::RadioButton("Translate", gizmoState.operation == ImGuizmo::TRANSLATE))
+        gizmoState.operation = ImGuizmo::TRANSLATE;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Rotate", gizmoState.operation == ImGuizmo::ROTATE))
+        gizmoState.operation = ImGuizmo::ROTATE;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Scale", gizmoState.operation == ImGuizmo::SCALE))
+        gizmoState.operation = ImGuizmo::SCALE;
+
+    constexpr ImGuiColorEditFlags kColorEditFlags =
+        ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_Uint8;
+
+    ImGui::InputFloat3("Tr", &sceneOptions.translation.x);
+    ImGui::InputFloat3("Rt", &sceneOptions.rotation.x);
+    ImGui::InputFloat3("Sc", &sceneOptions.scale.x);
+
+    if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        bool changed = ImGui::InputFloat3("Light Direction", &sceneOptions.lightDirection.x);
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Normalize", &sceneOptions.normalizeLightDirection))
+            changed = true;
+        if (changed && sceneOptions.normalizeLightDirection &&
+            sceneOptions.lightDirection.LengthSquared() > 1e-8f)
+        {
+            sceneOptions.lightDirection.Normalize();
+        }
+
+        ImGui::ColorEdit3("Light Colour", &sceneOptions.lightColor.x, kColorEditFlags);
+        ImGui::ColorEdit3("Ambient Colour", &sceneOptions.ambientLightColor.x, kColorEditFlags);
+    }
+
+    if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::ColorEdit3("Diffuse Colour", &sceneOptions.materialDiffuseColor.x, kColorEditFlags);
+        ImGui::CheckboxFlags("Use Texture", &sceneOptions.flags, SCENE_MATERIAL_USE_TEXTURE);
+        ImGui::ColorEdit3("Specular Colour", &sceneOptions.materialSpecularColor.x, kColorEditFlags);
+        ImGui::InputFloat("shininess", &sceneOptions.shininess, 0.0f, 0.0f, "%.3f");
+    }
+    ImGui::PopItemWidth();
+
+    ImGui::PopStyleColor(6);
+    ImGui::End();
+}
+
+
 void ModuleUI::startUIComponents()
 {
+    ImGuizmo::BeginFrame();
     MainMenuUI();
     DockingUI();
+    if (showSceneOpt)
+        SceneOptionsUI();
 
     if (showSceneWindow)
-        SceneUI();
+        SceneUI(sceneOptions);
 
     if (ModuleScenes* sceneModule = app->getSceneModule())
     {

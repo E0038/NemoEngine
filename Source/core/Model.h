@@ -1,24 +1,53 @@
 #pragma once
+
 #include <filesystem>
+#include <utility>
+#include <vector>
+
 #include "GameObject.h"
 #include "Material.h"
+#include "Mesh.h"
 
-
-class Model:public GameObject
+namespace tinygltf
 {
+    class Model;
+}
 
+class Model : public GameObject
+{
 public:
-    bool load(const std::string& assetFileName);
-
-
-    bool hasMaterials() const
+    struct MeshInstance
     {
-        return false;
-    }
+        Mesh* mesh = nullptr;
+        Material* material = nullptr;
+        Matrix transformations = Matrix::Identity;
+    };
 
-    [[nodiscard]] Material* getMaterial() const
+    Model() = default;
+    ~Model() override;
+
+    bool load(const char* assetFileName);
+    bool loadFromGltf(const tinygltf::Model& model);
+    bool destroy() override;
+
+    [[nodiscard]] const std::vector<MeshInstance>& getMeshInstances() const { return meshInstances; }
+
+private:
+    // Load-time data shared by loadFromGltf and loadNodes. The meshes and
+    // materials themselves are owned by the instances created from them.
+    struct LoadContext
     {
-        return nullptr;
-    }
+        const std::vector<Mesh*>& loadedMeshes;
+        const std::vector<Material*>& loadedMaterials;
+        Material* defaultMaterial;
+    };
 
+    MeshInstance makeInstance(Mesh* mesh, const LoadContext& context) const;
+    void loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix& parentTransform,
+                   const std::vector<std::pair<UINT, UINT>>& meshMappings, const LoadContext& context);
+
+    std::filesystem::path basePath;
+    // Owns the meshes and materials: destroy() deletes each one once, even
+    // when several instances share them.
+    std::vector<MeshInstance> meshInstances;
 };

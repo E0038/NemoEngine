@@ -61,6 +61,10 @@ public:
      */
     void collectGarbage(uint64_t lastCompletedFrame);
 
+    bool allocVertexBuffer(UINT numVertices, UINT strideInBytes, const void* initData, D3D12_VERTEX_BUFFER_VIEW& view);
+    bool allocIndexBuffer(UINT numIndices, UINT strideInBytes, const void* initData, D3D12_INDEX_BUFFER_VIEW& view);
+    // bool allocConstantBuffer(UINT size, const void* initData, D3D12_CONSTANT_BUFFER_VIEW_DESC& viewDesc);
+
 private:
     struct DeferredRelease
     {
@@ -69,6 +73,11 @@ private:
     };
 
     std::vector<DeferredRelease> deferredReleases;
+
+    // GPU buffers created through allocVertexBuffer/allocIndexBuffer. They are
+    // owned here so that the views returned to the meshes stay valid for the
+    // whole lifetime of the module.
+    std::vector<ComPtr<ID3D12Resource>> allocatedBuffers;
 
     ComPtr<ID3D12GraphicsCommandList4> commandList;
     ComPtr<ID3D12CommandAllocator> commandAllocator;

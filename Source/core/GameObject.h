@@ -18,7 +18,7 @@ public:
     virtual bool init(){return true;};
     virtual void update(){};
     virtual void render(){};
-    virtual bool destroy(){};
+    virtual bool destroy() { return true; };
 
 
     [[nodiscard]] virtual ObjectType getType() const

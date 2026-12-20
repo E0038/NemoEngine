@@ -30,6 +30,9 @@ public:
     bool init() override;
     void startUIComponents();
     [[nodiscard]] SceneOptions getSceneOptions() const { return sceneOptions; };
+    // World-space transform edited by the scene gizmo, recomposed with the
+    // same ImGuizmo convention used by EditTransform (degrees, T * R * S).
+    [[nodiscard]] Matrix getSceneTransform() const;
 
 private:
     void SceneOptionsUI();

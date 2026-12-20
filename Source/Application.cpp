@@ -10,10 +10,10 @@
 #include "dx12/ModuleTargetDescriptors.h"
 
 #include "scenes/Assignment1Scene.h"
+#include "scenes/DuckScene.h"
 
 #include "imgui/ModuleUI.h"
 #include "input/ModuleInput.h"
-// #include "scenes/DuckScene.h"
 
 
 Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
@@ -30,8 +30,8 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     modules.push_back(ui = new ModuleUI());
 
     //register Scene loaders
+    sceneModule->registerScene("Duck Scene, Quack!", [] { return std::make_unique<DuckScene>(); });
     sceneModule->registerScene("Assignment 1", [] { return std::make_unique<Assignment1Scene>(); });
-    // sceneModule->registerScene("Duck Scene, Quack!", [] { return std::make_unique<DuckScene>(); });
 
 }
 

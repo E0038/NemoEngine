@@ -1,6 +1,9 @@
 #include "Globals.h"
 #include "ModuleResources.h"
 
+#include <cstdint>
+#include <utility>
+
 #include "Application.h"
 #include "ModuleD3D12.h"
 #include "DirectXTex.h"
@@ -31,6 +34,7 @@ bool ModuleResources::cleanUp()
     if (ModuleD3D12* d3d12 = app->getDX12Module())
         d3d12->flush();
     deferredReleases.clear();
+    allocatedBuffers.clear();
     return true;
 }
 
@@ -51,6 +55,63 @@ void ModuleResources::collectGarbage(uint64_t lastCompletedFrame)
         else
             ++it;
     }
+}
+
+bool ModuleResources::allocVertexBuffer(UINT numVertices, UINT strideInBytes, const void* initData,
+                                        D3D12_VERTEX_BUFFER_VIEW& view)
+{
+    const size_t size = size_t(numVertices) * strideInBytes;
+
+    if (numVertices == 0 || strideInBytes == 0 || initData == nullptr)
+        return false;
+
+    ComPtr<ID3D12Resource> buffer = createUploadBuffer(initData, size, "vertex_buffer");
+    if (!buffer)
+        return false;
+
+    view.BufferLocation = buffer->GetGPUVirtualAddress();
+    view.SizeInBytes = UINT(size);
+    view.StrideInBytes = strideInBytes;
+
+    // Keep the resource alive for as long as the module (and therefore the
+    // view) exists.
+    allocatedBuffers.emplace_back(std::move(buffer));
+
+    return true;
+}
+
+bool ModuleResources::allocIndexBuffer(UINT numIndices, UINT strideInBytes, const void* initData,
+                                       D3D12_INDEX_BUFFER_VIEW& view)
+{
+    const size_t size = size_t(numIndices) * strideInBytes;
+
+    if (numIndices == 0 || initData == nullptr)
+        return false;
+
+    DXGI_FORMAT format;
+    switch (strideInBytes)
+    {
+    case sizeof(uint16_t):
+        format = DXGI_FORMAT_R16_UINT;
+        break;
+    case sizeof(uint32_t):
+        format = DXGI_FORMAT_R32_UINT;
+        break;
+    default:
+        return false;
+    }
+
+    ComPtr<ID3D12Resource> buffer = createUploadBuffer(initData, size, "index_buffer");
+    if (!buffer)
+        return false;
+
+    view.BufferLocation = buffer->GetGPUVirtualAddress();
+    view.SizeInBytes = UINT(size);
+    view.Format = format;
+
+    allocatedBuffers.emplace_back(std::move(buffer));
+
+    return true;
 }
 
 ComPtr<ID3D12Resource> ModuleResources::createUploadBuffer(const void* data, size_t size, const char* name) const

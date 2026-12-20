@@ -88,6 +88,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/core/Light.h
         Source/core/Material.cpp
         Source/core/Material.h
+        Source/core/Mesh.cpp
+        Source/core/Mesh.h
 
         Source/input/ModuleInput.cpp
         Source/input/ModuleInput.h
@@ -116,18 +118,9 @@ add_executable(${PROJECT_NAME} WIN32
 
         Source/scenes/Assignment1Scene.cpp
         Source/scenes/Assignment1Scene.h
+        Source/scenes/DuckScene.cpp
+        Source/scenes/DuckScene.h
 
-
-#        Source/scenes/DuckScene.cpp
-#        Source/scenes/DuckScene.h
-
-        # TODO : impl
-#        Source/dx12/module/ModuleRingBuffer.cpp
-#        Source/dx12/module/ModuleRingBuffer.h
-#        Source/exercises/Exercise5.cpp
-#        Source/exercises/Exercise5.h
-#        Source/exercises/Exercise6.cpp
-#        Source/exercises/Exercise6.h
 )
 
 # ---------------------------------------------------------------------------

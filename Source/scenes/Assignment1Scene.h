@@ -15,7 +15,6 @@ public:
     bool destroy() override;
     void drawUI() override;
 
-    [[nodiscard]] std::vector<GameObject*> getGameObjects() const override { return {}; }
     [[nodiscard]] std::vector<Light*> getLights() const override { return {}; }
     [[nodiscard]] std::vector<Model*> getModels() const override { return {}; }
 

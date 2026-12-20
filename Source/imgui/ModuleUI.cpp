@@ -244,6 +244,16 @@ bool ModuleUI::init()
     return true;
 }
 
+Matrix ModuleUI::getSceneTransform() const
+{
+    const float translation[3] = {sceneOptions.translation.x, sceneOptions.translation.y, sceneOptions.translation.z};
+    const float rotation[3] = {sceneOptions.rotation.x, sceneOptions.rotation.y, sceneOptions.rotation.z};
+    const float scale[3] = {sceneOptions.scale.x, sceneOptions.scale.y, sceneOptions.scale.z};
+    Matrix transform;
+    ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, &transform.m[0][0]);
+    return transform;
+}
+
 
 void DockingUI()
 {
@@ -287,7 +297,7 @@ void ModuleUI::SceneOptionsUI()
         const std::string& sceneName = sceneModule->getActiveSceneName();
         ImGui::Text("Scene %s with %zu objects and %zu models",
                     sceneName.empty() ? "<none>" : sceneName.c_str(),
-                    scene->getGameObjects().size(), models.size());
+                    scene->getLights().size() + models.size(), models.size());
     }
     else
     {

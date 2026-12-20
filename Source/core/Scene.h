@@ -29,11 +29,6 @@ public:
     virtual void drawUI() {}
 
     /**
-     * Return all game objects in the scene in no particular order
-     * @return vector of GameObject*
-     */
-    [[nodiscard]] virtual std::vector<GameObject*> getGameObjects() const =0;
-    /**
      * Return all lights in the scene in no particular order
      * @return vector of Light*
      */
@@ -50,7 +45,7 @@ public:
      * The offscreen target owned by this scene and displayed by the UI.
      */
     [[nodiscard]] RenderTarget* getRenderTarget() { return &renderTarget; }
-    //todo implment selection logic
+    //todo: implement selection logic
     [[nodiscard]] virtual GameObject* getObjectSelected() const { return nullptr; };
     /**
      * Recreates the scene target if its size differs from the request.

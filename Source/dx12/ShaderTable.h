@@ -29,7 +29,12 @@ public:
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE getGPUHandle(UINT8 slot = 0) const;
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getCPUHandle(UINT8 slot = 0) const;
 
-    void reset() { release(); }
+    void reset()
+    {
+        release();
+        handle = 0;
+        refCount = nullptr;
+    }
 
 private:
     void release();

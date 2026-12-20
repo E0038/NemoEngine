@@ -14,7 +14,7 @@
 
 #include "imgui/ModuleUI.h"
 #include "input/ModuleInput.h"
-
+#include "scenes/ModelViewerScene.h"
 
 Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
 {
@@ -31,6 +31,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
 
     //register Scene loaders
     sceneModule->registerScene("Duck Scene, Quack!", [] { return std::make_unique<DuckScene>(); });
+    sceneModule->registerScene("Model Viewer", [] { return std::make_unique<ModelViewerScene>(); });
     sceneModule->registerScene("Assignment 1", [] { return std::make_unique<Assignment1Scene>(); });
 
 }

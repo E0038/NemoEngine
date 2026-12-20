@@ -1,8 +1,5 @@
 #include "Globals.h"
 #include "ModuleScenes.h"
-
-#include <objbase.h>
-
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 
@@ -148,9 +145,6 @@ void ModuleScenes::startAsyncLoad(const std::string& name)
 
     loadFuture = std::async(std::launch::async, [factory = std::move(factory)]() -> std::unique_ptr<Scene>
     {
-        // WIC image decoding (Material::loadTexture) needs COM on this thread.
-        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-
         std::unique_ptr<Scene> scene;
         try
         {
@@ -162,9 +156,6 @@ void ModuleScenes::startAsyncLoad(const std::string& name)
         {
             scene.reset();
         }
-
-        if (SUCCEEDED(comResult))
-            CoUninitialize();
 
         return scene;
     });
@@ -193,6 +184,8 @@ void ModuleScenes::processFinishedLoad()
         unloadScene();
         active = std::move(scene);
         activeName = loadingName;
+        // Selection is reset on every scene switch to the scene's default.
+        active->setSelectedModel(active->getDefaultSelectedModel());
     }
     else
     {
@@ -226,6 +219,7 @@ bool ModuleScenes::loadScene(const std::string& name)
 
     active = std::move(scene);
     activeName = name;
+    active->setSelectedModel(active->getDefaultSelectedModel());
     return true;
 }
 
@@ -233,6 +227,9 @@ bool ModuleScenes::unloadScene()
 {
     if (!active)
         return true;
+
+    // Clear the selection before the scene's models are destroyed.
+    active->setSelectedModel(nullptr);
 
     // Make sure the GPU is done with the target before it is released.
     if (app && app->getDX12Module())

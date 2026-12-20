@@ -32,6 +32,9 @@ public:
 
     [[nodiscard]] const std::vector<MeshInstance>& getMeshInstances() const { return meshInstances; }
 
+    [[nodiscard]] const Matrix& getTransform() const { return transform; }
+    Matrix& getTransform() { return transform; }
+
 private:
     // Load-time data shared by loadFromGltf and loadNodes. The meshes and
     // materials themselves are owned by the instances created from them.
@@ -47,6 +50,7 @@ private:
                    const std::vector<std::pair<UINT, UINT>>& meshMappings, const LoadContext& context);
 
     std::filesystem::path basePath;
+    Matrix transform = Matrix::Identity;
     // Owns the meshes and materials: destroy() deletes each one once, even
     // when several instances share them.
     std::vector<MeshInstance> meshInstances;

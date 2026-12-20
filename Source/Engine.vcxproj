@@ -212,6 +212,7 @@
     <ClInclude Include="Resource.h" />
     <ClInclude Include="scenes\Assignment1Scene.h" />
     <ClInclude Include="scenes\DuckScene.h" />
+    <ClInclude Include="scenes\ModelViewerScene.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
@@ -323,6 +324,7 @@
     </ClCompile>
     <ClCompile Include="scenes\Assignment1Scene.cpp" />
     <ClCompile Include="scenes\DuckScene.cpp" />
+    <ClCompile Include="scenes\ModelViewerScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Engine.rc" />

@@ -39,6 +39,7 @@ public:
     [[nodiscard]] UINT getIndexCount() const { return indexCount; }
     [[nodiscard]] UINT getVertexCount() const { return vertexCount; }
     [[nodiscard]] int getMaterialIndex() const { return materialIndex; }
+    [[nodiscard]] const BoundingBox& getBoundingBox() const { return bbox; }
 
     [[nodiscard]] D3D12_VERTEX_BUFFER_VIEW vertex_buffer_view() const { return vertexBufferView; }
     [[nodiscard]] D3D12_INDEX_BUFFER_VIEW index_buffer_view() const { return indexBufferView; }

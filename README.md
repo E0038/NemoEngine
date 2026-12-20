@@ -3,7 +3,7 @@
 This is a 3D engine written in C++ using DirectX 12. for educational purposes.
 
 ## License
-This project is licensed under the GPLv3 License - see the [LICENSE](LICENSE.md) file for details.
+This project is licensed under the GPLv3 License - see the [LICENSE](LICENCE.md) file for details.
 
 ## Project structure
 The project is structured as follows:

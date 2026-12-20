@@ -45,8 +45,6 @@ void ModuleCamera::update()
     {
         Keyboard& keyboard = Keyboard::Get();
         GamePad& pad = GamePad::Get();
-        const Mouse::State& mouseState = mouse.GetState();
-
         const Keyboard::State& keyState = keyboard.GetState();
         GamePad::State padState = pad.GetState(0);
 

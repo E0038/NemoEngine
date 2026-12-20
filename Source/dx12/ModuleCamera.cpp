@@ -64,7 +64,8 @@ void ModuleCamera::update()
             // don't use the shift speed increment the increase in scrollWheelValue should already give a speed boost
             translate.z -= MOUSE_SCROLL_SPEED * elapsedSec * diff;
         }
-        if (altIsPressed && mouseState.leftButton)
+        // Rotate only while the Scene window is focused.
+        if (ctrlIsPressed && mouseState.leftButton && app->getUI()->isSceneWindowFocused())
         {
             rotate.x = static_cast<float>(mouseLastX - mouseState.x) * 0.002f;
             rotate.y = static_cast<float>(mouseLastY - mouseState.y) * 0.002f;

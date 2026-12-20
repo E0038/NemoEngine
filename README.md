@@ -36,5 +36,5 @@ git clone https://github.com/E0038/NemoEngine.git
 ### Camera controls
 
 - **Keyboard**: WASD or Arrow keys to move, Shift to increase speed, Ctrl to look around. "f" to focus on the texture object
-- **Mouse**: scroll wheel to zoom.
+- **Mouse**: scroll wheel to zoom. Ctrl + Left click to rotate
 - **Gamepad**: Left stick to move, right stick to look around, triggers to move up/down.

@@ -28,6 +28,7 @@ namespace
     bool showHardwareInfo = false;
     bool showAbout = false;
     bool showSceneWindow = true;
+    bool sceneWindowFocused = false;
     bool restoreLayout = false;
     bool showSceneOpt = true;
 
@@ -119,6 +120,7 @@ namespace
             ImGui::End();
             return;
         }
+        sceneWindowFocused = ImGui::IsWindowFocused();
 
         const std::string& activeName = sceneModule->getActiveSceneName();
         if (ImGui::BeginCombo("Active Scene", activeName.empty() ? "<none>" : activeName.c_str()))
@@ -262,6 +264,11 @@ bool ModuleUI::init()
     return true;
 }
 
+bool ModuleUI::isSceneWindowFocused() const
+{
+    return sceneWindowFocused;
+}
+
 void ModuleUI::DrawLoadingIndicator(const char* label)
 {
     // distinct from static text.
@@ -381,6 +388,7 @@ void ModuleUI::startUIComponents()
     if (showSceneOpt)
         SceneOptionsUI();
 
+    sceneWindowFocused = false;
     if (showSceneWindow)
         SceneUI(sceneOptions);
 

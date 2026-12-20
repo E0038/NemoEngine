@@ -26,6 +26,8 @@ public:
     bool init() override;
     void startUIComponents();
     [[nodiscard]] SceneOptions getSceneOptions() const { return sceneOptions; };
+    // True while the Scene window is the focused ImGui window.
+    [[nodiscard]] bool isSceneWindowFocused() const;
 
     // Animated indeterminate progress bar with a label, used for loading
     // feedback (scene loading, model loading, file picker).

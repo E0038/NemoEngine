@@ -2,6 +2,9 @@
 #include "Globals.h"
 #include <dxgi1_6.h>
 
+#include <atomic>
+#include <mutex>
+
 #include "imgui/ImGuiPass.h"
 #include "Module.h"
 #include "debug/DebugDrawPass.h"
@@ -36,6 +39,9 @@ public:
 
     [[nodiscard]] ID3D12Resource* getBackBuffer() const { return backBuffers[currentBackBufferIdx].Get(); }
     [[nodiscard]] ID3D12CommandQueue* getDrawCommandQueue() const { return drawCommandQueue.Get(); }
+    // Serializes command queue submissions (ExecuteCommandLists/Signal) between
+    // the main thread and the scene loading thread.
+    [[nodiscard]] std::mutex& getGpuMutex() { return gpuMutex; }
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getRenderTargetDescriptor() const;
 
     [[nodiscard]] unsigned getCurrentBackBufferIdx() const { return currentBackBufferIdx; }
@@ -84,9 +90,12 @@ private:
     unsigned drawFenceCounter = 0;
     unsigned drawFenceValues[FRAMES_IN_FLIGHT] = {0, 0, 0};
     unsigned frameValues[FRAMES_IN_FLIGHT] = {0, 0, 0};
-    unsigned currentFrameIndex = 0;
-    unsigned lastCompletedFrame = 0;
+    // Read from the loading thread (getFrameIdx/getLastCompletedFrame), so they
+    // must be atomic while the main thread updates them.
+    std::atomic<unsigned> currentFrameIndex{0};
+    std::atomic<unsigned> lastCompletedFrame{0};
     int allowTearing = 0;
     HANDLE drawEvent = nullptr;
     std::unique_ptr<DebugDrawPass> debugDrawPass;
+    std::mutex gpuMutex;
 };

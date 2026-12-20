@@ -43,7 +43,7 @@ void ModuleD3D12::preRender()
     {
         drawFence->SetEventOnCompletion(drawFenceValues[currentBackBufferIdx], drawEvent);
         WaitForSingleObject(drawEvent, INFINITE);
-        lastCompletedFrame = std::max(frameValues[currentBackBufferIdx], lastCompletedFrame);
+        lastCompletedFrame = std::max(frameValues[currentBackBufferIdx], lastCompletedFrame.load());
     }
     frameValues[currentBackBufferIdx] = ++currentFrameIndex;
 
@@ -58,7 +58,10 @@ void ModuleD3D12::postRender()
 
     swapChain->Present(0, 0);
     drawFenceValues[currentBackBufferIdx] = ++drawFenceCounter;
-    drawCommandQueue->Signal(drawFence.Get(), drawFenceValues[currentBackBufferIdx]);
+    {
+        std::lock_guard lock(gpuMutex);
+        drawCommandQueue->Signal(drawFence.Get(), drawFenceValues[currentBackBufferIdx]);
+    }
 }
 
 void ModuleD3D12::render()
@@ -107,6 +110,8 @@ D3D12_CPU_DESCRIPTOR_HANDLE ModuleD3D12::getRenderTargetDescriptor() const
 
 void ModuleD3D12::flush()
 {
+    // Never called from the loading thread: uploads are fence-tracked instead
+    std::lock_guard lock(gpuMutex);
     drawCommandQueue->Signal(drawFence.Get(), ++drawFenceCounter);
     drawFence->SetEventOnCompletion(drawFenceCounter, drawEvent);
     WaitForSingleObject(drawEvent, INFINITE);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <mutex>
 
 template<size_t size>
 requires (size < (1 << 24))
@@ -21,6 +22,11 @@ class HandleManager
     UINT firstFree = 0;
     UINT genNumber = 0;
 
+    // Handles can be allocated and released from different threads (scene
+    // loading runs on a worker), so every access is serialized here.
+    // Recursive because freeHandle/indexFromHandle validate via validHandle.
+    mutable std::recursive_mutex mutex;
+
 public:
 
     HandleManager()
@@ -35,6 +41,7 @@ public:
 
     UINT allocHandle()
     {
+        std::lock_guard lock(mutex);
         _ASSERT_EXPR(firstFree < size, L"Out of memory handles");
 
         if (firstFree < size)
@@ -63,6 +70,7 @@ public:
 
     void freeHandle(UINT handle)
     {
+        std::lock_guard lock(mutex);
         _ASSERTE(validHandle(handle));
 
         UINT index = Data(handle).index;
@@ -75,12 +83,14 @@ public:
 
     UINT indexFromHandle(UINT handle) const
     {
+        std::lock_guard lock(mutex);
         _ASSERTE(validHandle(handle));
         return Data(handle).index;
     }
 
     bool validHandle(UINT handle) const
     {
+        std::lock_guard lock(mutex);
         Data item(handle);
         return valid(item.index, item.number);
     }
@@ -89,6 +99,7 @@ public:
 
     size_t getFreeCount() const
     {
+        std::lock_guard lock(mutex);
         size_t freeCount = 0;
         size_t index = firstFree;
         while (index < size)

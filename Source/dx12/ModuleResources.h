@@ -27,7 +27,7 @@ public:
      * @return
      */
     ComPtr<ID3D12Resource> createEmptyUploadBuffer(size_t size, const char* name = nullptr) const;
-    ComPtr<ID3D12Resource> createDefaultBuffer(const void* data, size_t size = 0, const char* name = nullptr) const;
+    ComPtr<ID3D12Resource> createDefaultBuffer(const void* data, size_t size = 0, const char* name = nullptr);
     ComPtr<ID3D12Resource> createEmptyDefaultBuffer(size_t size, const char* name = nullptr) const;
     // ComPtr<ID3D12Resource> createTexture(const void* data,size_t size=0, const char* name=nullptr);
     /**
@@ -36,14 +36,14 @@ public:
      * @param name debug name
      * @return
      */
-    ComPtr<ID3D12Resource> loadTexture(const std::filesystem::path& fp, const char* name = nullptr) const;
+    ComPtr<ID3D12Resource> loadTexture(const std::filesystem::path& fp, const char* name = nullptr);
     /**
      * creates a texture from a loaded image
      * @param img a loaded image
      * @param name debug name
      * @return
      */
-    ComPtr<ID3D12Resource> createTextureFromImage(const ScratchImage& img, const char* name = nullptr) const;
+    ComPtr<ID3D12Resource> createTextureFromImage(const ScratchImage& img, const char* name = nullptr);
     /**
      * loads an image from a file
      * @param fp File path
@@ -72,13 +72,30 @@ private:
         uint64_t frameNumber = 0;
     };
 
+    // An upload recorded on the (possibly loading) thread. Its command list,
+    // allocator and staging buffer stay alive until the GPU signals the fence.
+    struct PendingUpload
+    {
+        ComPtr<ID3D12CommandAllocator> allocator;
+        ComPtr<ID3D12GraphicsCommandList4> commandList;
+        ComPtr<ID3D12Resource> stagingBuffer;
+        uint64_t fenceValue = 0;
+    };
+
+    // Submits a closed upload command list without waiting on the GPU. Queue
+    // submissions are serialized with the main thread through ModuleD3D12's
+    // gpuMutex.
+    void submitAsyncUpload(ComPtr<ID3D12CommandAllocator> allocator,
+                           ComPtr<ID3D12GraphicsCommandList4> commandList,
+                           ComPtr<ID3D12Resource> stagingBuffer);
+
     std::vector<DeferredRelease> deferredReleases;
+    std::vector<PendingUpload> pendingUploads;
+    ComPtr<ID3D12Fence1> uploadFence;
+    uint64_t uploadFenceValue = 0;
 
     // GPU buffers created through allocVertexBuffer/allocIndexBuffer. They are
     // owned here so that the views returned to the meshes stay valid for the
     // whole lifetime of the module.
     std::vector<ComPtr<ID3D12Resource>> allocatedBuffers;
-
-    ComPtr<ID3D12GraphicsCommandList4> commandList;
-    ComPtr<ID3D12CommandAllocator> commandAllocator;
 };

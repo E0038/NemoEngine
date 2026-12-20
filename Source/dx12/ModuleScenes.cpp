@@ -1,6 +1,8 @@
 #include "Globals.h"
 #include "ModuleScenes.h"
 
+#include <objbase.h>
+
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 
@@ -20,7 +22,7 @@ void ModuleScenes::update()
 
 void ModuleScenes::preRender()
 {
-    processPendingLoad();
+    processFinishedLoad();
     processPendingSize();
 }
 
@@ -70,6 +72,8 @@ void ModuleScenes::render()
 
     if (SUCCEEDED(commandList->Close()))
     {
+        // Serialize with upload submissions from the loading thread.
+        std::lock_guard lock(d3d12->getGpuMutex());
         ID3D12CommandList* commandLists[] = {commandList};
         d3d12->getDrawCommandQueue()->ExecuteCommandLists(UINT(std::size(commandLists)), commandLists);
     }
@@ -77,6 +81,14 @@ void ModuleScenes::render()
 
 bool ModuleScenes::cleanUp()
 {
+    // Join the loading thread before any module it uses is torn down. The
+    // loaded scene is discarded; unloadScene flushes the GPU before releasing
+    // the active scene, which also makes the discarded scene safe to destroy
+    // later with this module.
+    if (loadFuture.valid())
+        loadFuture.wait();
+    loading = false;
+
     return unloadScene();
 }
 
@@ -91,9 +103,16 @@ void ModuleScenes::registerScene(const std::string& name, std::function<std::uni
 
 void ModuleScenes::requestLoadScene(const std::string& name)
 {
-    if (name == activeName)
+    if (name == activeName || name == loadingName)
         return;
-    pendingSceneName = name;
+
+    if (loading)
+    {
+        pendingSceneName = name; // queued; last request wins
+        return;
+    }
+
+    startAsyncLoad(name);
 }
 
 void ModuleScenes::requestSceneSize(UINT width, UINT height)
@@ -116,14 +135,78 @@ void ModuleScenes::processPendingSize()
         active->ensureSize(width, height);
 }
 
-void ModuleScenes::processPendingLoad()
+void ModuleScenes::startAsyncLoad(const std::string& name)
 {
-    if (pendingSceneName.empty())
+    const auto it = factories.find(name);
+    if (it == factories.end())
         return;
 
-    const std::string name = pendingSceneName;
-    pendingSceneName.clear();
-    loadScene(name);
+    // Copy the factory: the worker must not touch the shared registry.
+    auto factory = it->second;
+    loadingName = name;
+    loading = true;
+
+    loadFuture = std::async(std::launch::async, [factory = std::move(factory)]() -> std::unique_ptr<Scene>
+    {
+        // WIC image decoding (Material::loadTexture) needs COM on this thread.
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+        std::unique_ptr<Scene> scene;
+        try
+        {
+            scene = factory();
+            if (scene && !scene->init())
+                scene.reset();
+        }
+        catch (...)
+        {
+            scene.reset();
+        }
+
+        if (SUCCEEDED(comResult))
+            CoUninitialize();
+
+        return scene;
+    });
+}
+
+void ModuleScenes::processFinishedLoad()
+{
+    if (!loading || loadFuture.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        return;
+
+    std::unique_ptr<Scene> scene;
+    try
+    {
+        scene = loadFuture.get();
+    }
+    catch (...)
+    {
+        scene.reset();
+    }
+    loading = false;
+
+    if (scene)
+    {
+        // Commit on the main thread. The previous scene stayed active and
+        // rendered during the whole load, so a failed load keeps it on screen.
+        unloadScene();
+        active = std::move(scene);
+        activeName = loadingName;
+    }
+    else
+    {
+        LOG("Error loading scene '%s'", loadingName.c_str());
+    }
+    loadingName.clear();
+
+    // Start the queued request, if any.
+    if (!pendingSceneName.empty())
+    {
+        const std::string next = pendingSceneName;
+        pendingSceneName.clear();
+        startAsyncLoad(next);
+    }
 }
 
 bool ModuleScenes::loadScene(const std::string& name)

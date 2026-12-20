@@ -140,6 +140,10 @@ namespace
             ImGui::EndCombo();
         }
 
+        //todo: future improvement add better visual indicator
+        if (sceneModule->isLoading())
+            ImGui::Text("Loading scene '%s'...", sceneModule->getLoadingSceneName().c_str());
+
         const ImVec2 avail = ImGui::GetContentRegionAvail();
         if (avail.x >= 1.0f && avail.y >= 1.0f)
         {

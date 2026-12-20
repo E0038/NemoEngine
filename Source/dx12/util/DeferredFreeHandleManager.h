@@ -1,5 +1,7 @@
 #pragma once
 
+#include <mutex>
+
 #include "HandleManager.h"
 
 template<size_t size>
@@ -14,10 +16,16 @@ class DeferredFreeHandleManager : public HandleManager<size>
     std::array<DeferredFree, size> deferredFrees;
     UINT deferredFreeCount = 0;
 
+    // Deferred frees and garbage collection can happen on the loading thread
+    // while the main thread collects, so serialize access. Lock order is
+    // always this mutex before the base HandleManager mutex.
+    std::mutex mutex;
+
 public:
 
     void deferRelease(UINT handle, UINT currentFrame)
     {
+        std::lock_guard lock(mutex);
         _ASSERT_EXPR(HandleManager<size>::validHandle(handle), L"Invalid handle");
 
         for (DeferredFree& df : deferredFrees)
@@ -34,6 +42,7 @@ public:
 
     void collectGarbage(UINT completedFrame)
     {
+        std::lock_guard lock(mutex);
         for (size_t i = 0; i < deferredFreeCount; )
         {
             DeferredFree& df = deferredFrees[i];
@@ -52,6 +61,7 @@ public:
 
     void forceCollectGarbage()
     {
+        std::lock_guard lock(mutex);
         for (size_t i = 0; i < deferredFreeCount; ++i)
         {
             DeferredFree& df = deferredFrees[i];

@@ -21,7 +21,10 @@ bool DuckScene::loadLights()
 bool DuckScene::loadModel()
 {
     duckModel = new Model();
-    return duckModel->load("Assets/Models/Duck/Duck.gltf");
+    if (!duckModel->load("Assets/Models/Duck/Duck.gltf"))
+        return false;
+    models = {duckModel};
+    return true;
 }
 
 bool DuckScene::createRootSignature(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
@@ -123,7 +126,7 @@ void DuckScene::render(ID3D12GraphicsCommandList* commandList)
     Matrix proj = Matrix::CreatePerspectiveFieldOfView(camera->getFov(), renderTarget.getAspectRatio(),
                                                        camera->getNearPlane(), camera->getFarPlane());
 
-    const Matrix modelTransform = app->getUI()->getSceneTransform();
+    const Matrix modelTransform = duckModel ? duckModel->getTransform() : Matrix::Identity;
 
     renderTarget.begin(commandList);
     //inside rt
@@ -170,6 +173,7 @@ void DuckScene::render(ID3D12GraphicsCommandList* commandList)
                 instance.mesh->draw(commandList);
             }
         }
+        drawDebugSelectionBox();
 
         auto opt = app->getUI()->getSceneOptions();
         //debug draw
@@ -197,6 +201,7 @@ bool DuckScene::destroy()
         delete duckModel;
         duckModel = nullptr;
     }
+    models.clear();
     if (globalLight)
     {
         globalLight->destroy();

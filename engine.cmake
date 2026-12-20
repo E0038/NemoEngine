@@ -120,6 +120,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/scenes/Assignment1Scene.h
         Source/scenes/DuckScene.cpp
         Source/scenes/DuckScene.h
+        Source/scenes/ModelViewerScene.cpp
+        Source/scenes/ModelViewerScene.h
 
 )
 

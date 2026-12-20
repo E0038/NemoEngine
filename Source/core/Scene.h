@@ -4,7 +4,7 @@
 
 #include "GameObject.h"
 #include "Light.h"
-#include "../dx12/RenderTarget.h"
+#include "dx12/RenderTarget.h"
 
 class Model;
 
@@ -32,21 +32,47 @@ public:
      * Return all lights in the scene in no particular order
      * @return vector of Light*
      */
-    [[nodiscard]] virtual std::vector<Light*> getLights() const =0;
+    [[nodiscard]] virtual const std::vector<Light*>* getLights() const =0;
     [[nodiscard]] virtual Light* getGlobalLight() const { return nullptr;};
 
     /**
      * Return all models in the scene in no particular order
      * @return vector of Model*
      */
-    [[nodiscard]] virtual std::vector<Model*> getModels() const =0;
+    [[nodiscard]] virtual  const std::vector<Model*>* getModels() const =0;
 
     /**
      * The offscreen target owned by this scene and displayed by the UI.
      */
     [[nodiscard]] RenderTarget* getRenderTarget() { return &renderTarget; }
-    //todo: implement selection logic
-    [[nodiscard]] virtual GameObject* getObjectSelected() const { return nullptr; };
+
+    /**
+     * Selects a model of this scene (nullptr clears the selection). Models
+     * that do not belong to this scene are rejected.
+     */
+    void setSelectedModel(Model* model);
+    [[nodiscard]] Model* getModelSelected() const { return selectedModel; }
+
+    /**
+     * Selection applied when the scene becomes active. Scene switches reset
+     * the selection to this default (nullptr by default).
+     */
+    [[nodiscard]] virtual Model* getDefaultSelectedModel() const { return nullptr; }
+
+    /**
+     * Returns the model under the given viewport UV (0..1, y down), using a
+     * ray against each mesh instance's oriented bounding box. The nearest
+     * hit wins. Returns nullptr when nothing is hit.
+     */
+    [[nodiscard]] Model* pickModel(const Vector2& uv, const Matrix& view, const Matrix& proj) const;
+
+    /**
+     * World-space corners of the model's oriented bounding box, in the corner
+     * order expected by dd::box() (+Y face first, then -Y face).
+     */
+    bool getModelBoxCorners(const Model* model, Vector3 corners[8]) const;
+    bool getSelectedModelBoxCorners(Vector3 corners[8]) const;
+
     /**
      * Recreates the scene target if its size differs from the request.
      * The old resources are released through ModuleResources' deferred queue,
@@ -55,5 +81,9 @@ public:
     virtual bool ensureSize(uint32_t width, uint32_t height);
 
 protected:
+    void drawDebugSelectionBox() const;
     RenderTarget renderTarget;
+
+private:
+    Model* selectedModel = nullptr;
 };

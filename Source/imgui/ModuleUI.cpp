@@ -1,6 +1,7 @@
 #include "Globals.h"
 #include "ModuleUI.h"
 #include <dxgi1_6.h>
+#include <cmath>
 #include <string>
 #include <vector>
 #include "Application.h"
@@ -38,26 +39,16 @@ namespace
 
     GizmoState gizmoState;
 
-    void EditTransform(ModuleUI::SceneOptions& options, const ImVec2& viewportPos, const ImVec2& viewportSize,
+    void EditTransform(Model* model, const ImVec2& viewportPos, const ImVec2& viewportSize,
                        const Matrix& view, const Matrix& projection)
     {
-        const float translation[3] = {options.translation.x, options.translation.y, options.translation.z};
-        const float rotation[3] = {options.rotation.x, options.rotation.y, options.rotation.z};
-        const float scale[3] = {options.scale.x, options.scale.y, options.scale.z};
-        float matrix[16];
-        ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, matrix);
-
         ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
         ImGuizmo::SetRect(viewportPos.x, viewportPos.y, viewportSize.x, viewportSize.y);
 
-        if (ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], gizmoState.operation, gizmoState.mode, matrix))
-        {
-            float editedTranslation[3], editedRotation[3], editedScale[3];
-            ImGuizmo::DecomposeMatrixToComponents(matrix, editedTranslation, editedRotation, editedScale);
-            options.translation = Vector3(editedTranslation[0], editedTranslation[1], editedTranslation[2]);
-            options.rotation = Vector3(editedRotation[0], editedRotation[1], editedRotation[2]);
-            options.scale = Vector3(editedScale[0], editedScale[1], editedScale[2]);
-        }
+        // Manipulate the selected model's transform matrix directly: no TRS
+        // decomposition, so the edit is stored exactly as the gizmo leaves it.
+        ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], gizmoState.operation, gizmoState.mode,
+                             &model->getTransform().m[0][0]);
     }
 
     void updateHardwareInfo()
@@ -142,7 +133,10 @@ namespace
 
         //todo: future improvement add better visual indicator
         if (sceneModule->isLoading())
-            ImGui::Text("Loading scene '%s'...", sceneModule->getLoadingSceneName().c_str());
+        {
+            const std::string label = "Loading scene '" + sceneModule->getLoadingSceneName() + "'...";
+            ModuleUI::DrawLoadingIndicator(label.c_str());
+        }
 
         const ImVec2 avail = ImGui::GetContentRegionAvail();
         if (avail.x >= 1.0f && avail.y >= 1.0f)
@@ -157,15 +151,38 @@ namespace
                     {
                         ImGui::Image(target->getTextureID(), avail);
 
-                        if ((options.flags & ModuleUI::SCENE_SHOW_GIZMO) && app->getCamera())
+                        // Double-click in the viewport selects the model under
+                        // the cursor; double-clicking empty space clears it.
+                        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+                            app->getCamera() && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing())
                         {
                             const ImVec2 imageMin = ImGui::GetItemRectMin();
                             const ImVec2 imageSize = ImGui::GetItemRectSize();
-                            const Matrix view = app->getCamera()->getViewMatrix();
-                            const Matrix projection = Matrix::CreatePerspectiveFieldOfView(
-                                app->getCamera()->getFov(), target->getAspectRatio(),
-                                app->getCamera()->getNearPlane(), app->getCamera()->getFarPlane());
-                            EditTransform(options, imageMin, imageSize, view, projection);
+                            const ImVec2 mouse = ImGui::GetMousePos();
+                            if (imageSize.x > 0.0f && imageSize.y > 0.0f)
+                            {
+                                const Vector2 uv((mouse.x - imageMin.x) / imageSize.x,
+                                                 (mouse.y - imageMin.y) / imageSize.y);
+                                const Matrix view = app->getCamera()->getViewMatrix();
+                                const Matrix projection = Matrix::CreatePerspectiveFieldOfView(
+                                    app->getCamera()->getFov(), target->getAspectRatio(),
+                                    app->getCamera()->getNearPlane(), app->getCamera()->getFarPlane());
+                                scene->setSelectedModel(scene->pickModel(uv, view, projection));
+                            }
+                        }
+
+                        if ((options.flags & ModuleUI::SCENE_SHOW_GIZMO) && app->getCamera())
+                        {
+                            if (Model* selected = scene->getModelSelected())
+                            {
+                                const ImVec2 imageMin = ImGui::GetItemRectMin();
+                                const ImVec2 imageSize = ImGui::GetItemRectSize();
+                                const Matrix view = app->getCamera()->getViewMatrix();
+                                const Matrix projection = Matrix::CreatePerspectiveFieldOfView(
+                                    app->getCamera()->getFov(), target->getAspectRatio(),
+                                    app->getCamera()->getNearPlane(), app->getCamera()->getFarPlane());
+                                EditTransform(selected, imageMin, imageSize, view, projection);
+                            }
                         }
                     }
                 }
@@ -234,9 +251,6 @@ bool ModuleUI::init()
     //default options hardcoded, maybe read for the imgui .ini instead
     sceneOptions = {
         .flags = SCENE_SHOW_AXIS | SCENE_SHOW_GRID | SCENE_SHOW_GIZMO,
-        .translation = Vector3::Zero,
-        .rotation = Vector3::Zero,
-        .scale = Vector3::One,
         .lightDirection = Vector3(-0.5f, -0.5f, -0.5f),
         .normalizeLightDirection = false,
         .lightColor = Color(1.0f, 1.0f, 1.0f),
@@ -248,14 +262,11 @@ bool ModuleUI::init()
     return true;
 }
 
-Matrix ModuleUI::getSceneTransform() const
+void ModuleUI::DrawLoadingIndicator(const char* label)
 {
-    const float translation[3] = {sceneOptions.translation.x, sceneOptions.translation.y, sceneOptions.translation.z};
-    const float rotation[3] = {sceneOptions.rotation.x, sceneOptions.rotation.y, sceneOptions.rotation.z};
-    const float scale[3] = {sceneOptions.scale.x, sceneOptions.scale.y, sceneOptions.scale.z};
-    Matrix transform;
-    ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, &transform.m[0][0]);
-    return transform;
+    // distinct from static text.
+    const float phase = std::fmod(static_cast<float>(ImGui::GetTime()) * 0.35f, 1.0f);
+    ImGui::ProgressBar(phase, ImVec2(-1.0f, 0.0f), label);
 }
 
 
@@ -281,9 +292,6 @@ void ModuleUI::SceneOptionsUI()
     ImGui::CheckboxFlags("Show grid", &sceneOptions.flags, SCENE_SHOW_GRID);
     ImGui::CheckboxFlags("Show axis", &sceneOptions.flags, SCENE_SHOW_AXIS);
     ImGui::CheckboxFlags("Show guizmo", &sceneOptions.flags, SCENE_SHOW_GIZMO);
-
-    ModuleScenes* sceneModule = app->getSceneModule();
-
     ImGui::Separator();
 
     if (!ImGui::GetIO().WantTextInput)
@@ -308,9 +316,31 @@ void ModuleUI::SceneOptionsUI()
     constexpr ImGuiColorEditFlags kColorEditFlags =
         ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_Uint8;
 
-    ImGui::InputFloat3("Tr", &sceneOptions.translation.x);
-    ImGui::InputFloat3("Rt", &sceneOptions.rotation.x);
-    ImGui::InputFloat3("Sc", &sceneOptions.scale.x);
+    // Numeric transform of the selected model, kept in sync with the gizmo:
+    // decompose its matrix, edit the components, recompose on change.
+    if (ModuleScenes* sceneModule = app->getSceneModule())
+    {
+        if (Scene* scene = sceneModule->getActiveScene())
+        {
+            if (Model* model = scene->getModelSelected())
+            {
+                Matrix transform = model->getTransform();
+                float translation[3], rotation[3], scale[3];
+                ImGuizmo::DecomposeMatrixToComponents(&transform.m[0][0], translation, rotation, scale);
+
+                bool changed = ImGui::InputFloat3("Tr", translation);
+                changed |= ImGui::InputFloat3("Rt", rotation);
+                changed |= ImGui::InputFloat3("Sc", scale);
+
+                if (changed)
+                {
+                    Matrix recomposed;
+                    ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, &recomposed.m[0][0]);
+                    model->getTransform() = recomposed;
+                }
+            }
+        }
+    }
 
     if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
     {

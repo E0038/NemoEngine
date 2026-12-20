@@ -15,8 +15,8 @@ public:
     bool destroy() override;
     void drawUI() override;
 
-    [[nodiscard]] std::vector<Light*> getLights() const override { return {}; }
-    [[nodiscard]] std::vector<Model*> getModels() const override { return {}; }
+    [[nodiscard]]  const std::vector<Light*>* getLights() const override { return {}; }
+    [[nodiscard]]  const std::vector<Model*>* getModels() const override { return {}; }
 
 private:
     bool init_createRootSig(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);

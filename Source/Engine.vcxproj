@@ -175,6 +175,7 @@
     <ClInclude Include="core\GameObject.h" />
     <ClInclude Include="core\Light.h" />
     <ClInclude Include="core\Material.h" />
+    <ClInclude Include="core\Mesh.h" />
     <ClInclude Include="core\Model.h" />
     <ClInclude Include="core\Scene.h" />
     <ClInclude Include="dx12/debug/DebugDrawPass.h" />
@@ -184,7 +185,6 @@
     <ClInclude Include="dx12\ModuleScenes.h" />
     <ClInclude Include="dx12\ModuleShaderDescriptors.h" />
     <ClInclude Include="dx12\ModuleTargetDescriptors.h" />
-    <ClInclude Include="dx12\module\ModuleRingBuffer.h" />
     <ClInclude Include="dx12\RenderTarget.h" />
     <ClInclude Include="dx12\ShaderTable.h" />
     <ClInclude Include="dx12\util\DeferredFreeHandleManager.h" />
@@ -195,6 +195,7 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="dx12\ModuleD3D12.h" />
     <ClInclude Include="dx12\ModuleResources.h" />
+    <ClInclude Include="gltf_utils.h" />
     <ClInclude Include="imgui\ImGuiPass.h" />
     <ClInclude Include="imgui\ModuleUI.h" />
     <ClInclude Include="input\GamePad.h" />
@@ -210,6 +211,7 @@
     <ClInclude Include="par_shapes.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="scenes\Assignment1Scene.h" />
+    <ClInclude Include="scenes\DuckScene.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
@@ -276,6 +278,7 @@
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="core\Light.cpp" />
     <ClCompile Include="core\Material.cpp" />
+    <ClCompile Include="core\Mesh.cpp" />
     <ClCompile Include="core\Model.cpp" />
     <ClCompile Include="core\Scene.cpp" />
     <ClCompile Include="dx12\debug\DebugDrawPass.cpp">
@@ -292,7 +295,6 @@
     <ClCompile Include="dx12\ModuleScenes.cpp" />
     <ClCompile Include="dx12\ModuleShaderDescriptors.cpp" />
     <ClCompile Include="dx12\ModuleTargetDescriptors.cpp" />
-    <ClCompile Include="dx12\module\ModuleRingBuffer.cpp" />
     <ClCompile Include="dx12\RenderTarget.cpp" />
     <ClCompile Include="dx12\ShaderTable.cpp" />
     <ClCompile Include="Engine.cpp" />
@@ -320,6 +322,7 @@
       </PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="scenes\Assignment1Scene.cpp" />
+    <ClCompile Include="scenes\DuckScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Engine.rc" />

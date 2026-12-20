@@ -283,30 +283,6 @@ void ModuleUI::SceneOptionsUI()
     ImGui::CheckboxFlags("Show guizmo", &sceneOptions.flags, SCENE_SHOW_GIZMO);
 
     ModuleScenes* sceneModule = app->getSceneModule();
-    Scene* scene = sceneModule->getActiveScene();
-    if (scene)
-    {
-        const std::vector<Model*> models = scene->getModels();
-        Model* firstModel = !models.empty() ? models.front() : nullptr;
-        if (firstModel)
-        {
-            const std::string name = firstModel->getName();
-            ImGui::TextWrapped("Model loaded %s", name.empty() ? "<unnamed>" : name.c_str());
-        }
-        else
-        {
-            ImGui::TextDisabled("Model loaded: none");
-        }
-
-        const std::string& sceneName = sceneModule->getActiveSceneName();
-        ImGui::Text("Scene %s with %zu objects and %zu models",
-                    sceneName.empty() ? "<none>" : sceneName.c_str(),
-                    scene->getLights().size() + models.size(), models.size());
-    }
-    else
-    {
-        ImGui::TextDisabled("No active scene loaded");
-    }
 
     ImGui::Separator();
 

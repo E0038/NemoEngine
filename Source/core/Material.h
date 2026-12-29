@@ -11,6 +11,8 @@ namespace tinygltf
     class Model;
 }
 
+//the header is based on the reference the implementation is different.
+
 class Material
 {
 public:
@@ -19,8 +21,6 @@ public:
     enum Type
     {
         BASIC = 0,
-        PHONG,
-        PBR_PHONG,
         METALLIC_ROUGHNESS
     };
 

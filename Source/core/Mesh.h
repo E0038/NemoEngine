@@ -12,6 +12,7 @@ namespace tinygltf
     struct Primitive;
 }
 
+//the header is based on the reference the implementation is different.
 
 class Mesh
 {

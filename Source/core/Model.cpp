@@ -1,7 +1,8 @@
 #include "Globals.h"
 
 #include "Model.h"
-#include <unordered_set>
+
+#include <memory>
 
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #define TINYGLTF_NO_STB_IMAGE
@@ -22,27 +23,17 @@ bool Model::load(const char* assetFileName)
     const auto fp = std::filesystem::path(assetFileName);
     const auto ext = fp.extension();
 
-    tinygltf::TinyGLTF gltfContext;
-    tinygltf::Model model;
-    std::string error, warning;
-    bool loadOk;
-
-    if (ext == ".gltf")
-    {
-        loadOk = gltfContext.LoadASCIIFromFile(&model, &error, &warning, assetFileName);
-    }
-    //Only support gltf for now.
-    /*else if (ext == ".glb")
-    {
-        //fixme: the binary glb fails with error:  No LoadImageData callback specified.
-        // gltfContext.SetImageLoader(loadImageCB, nullptr);
-        loadOk = gltfContext.LoadBinaryFromFile(&model, &error, &warning, assetFileName);
-    }*/
-    else
+    // GLB is not supported yet because image loading is disabled.
+    if (ext != ".gltf")
     {
         LOG("Error unrecognized model format %s", assetFileName);
         return false;
     }
+
+    tinygltf::TinyGLTF gltfContext;
+    tinygltf::Model model;
+    std::string error, warning;
+    const bool loadOk = gltfContext.LoadASCIIFromFile(&model, &error, &warning, assetFileName);
 
     if (!warning.empty())
         LOG("Warning loading %s: %s", assetFileName, warning.c_str());
@@ -58,6 +49,7 @@ bool Model::load(const char* assetFileName)
     if (!loadFromGltf(model))
     {
         LOG("Error loading scene data from %s", assetFileName);
+        destroy();
         return false;
     }
 
@@ -67,96 +59,81 @@ bool Model::load(const char* assetFileName)
 
 bool Model::loadFromGltf(const tinygltf::Model& model)
 {
-    // One Mesh is created per primitive, so remember where the primitives of
-    // every glTF mesh start to be able to build the node instances later on.
-    // This list is only load-time bookkeeping: ownership passes to the
-    // instances that reference each mesh.
-    std::vector<Mesh*> loadedMeshes;
-    std::vector<std::pair<UINT, UINT>> meshMappings;
+    destroy();
+
+    // One mesh is created per primitive. The mappings let node instances
+    // refer to all primitives belonging to a glTF mesh.
+    std::vector<std::unique_ptr<Mesh>> loadedMeshes;
+    std::vector<std::pair<uint32_t, uint32_t>> meshMappings;
     meshMappings.reserve(model.meshes.size());
 
     for (const auto& srcMesh : model.meshes)
     {
-        const UINT firstMesh = UINT(loadedMeshes.size());
-        UINT primitiveCount = 0;
+        const uint32_t firstMesh = static_cast<uint32_t>(loadedMeshes.size());
+        uint32_t primitiveCount = 0;
 
         for (const auto& primitive : srcMesh.primitives)
         {
-            Mesh* mesh = new Mesh();
+            auto mesh = std::make_unique<Mesh>();
             if (!mesh->load(model, srcMesh, primitive))
+            {
                 LOG("Error loading mesh '%s' primitive", srcMesh.name.c_str());
-            loadedMeshes.push_back(mesh);
+                return false;
+            }
+
+            loadedMeshes.push_back(std::move(mesh));
             ++primitiveCount;
         }
 
         meshMappings.emplace_back(firstMesh, primitiveCount);
     }
 
-    std::vector<Material*> loadedMaterials;
-    loadedMaterials.reserve(model.materials.size());
+    std::vector<std::unique_ptr<Material>> loadedMaterials;
+    loadedMaterials.reserve(model.materials.size() + 1);
 
     for (const auto& srcMaterial : model.materials)
     {
-        auto* material = new Material();
-        material->load(model, srcMaterial, basePath);
-        loadedMaterials.push_back(material);
+        auto material = std::make_unique<Material>();
+        if (!material->load(model, srcMaterial, basePath))
+            return false;
+        loadedMaterials.push_back(std::move(material));
     }
 
     // Primitives without a material use the glTF default: white, opaque and
-    // untextured. Always created so every instance has a valid material.
-    auto* defaultMaterial = new Material();
-    defaultMaterial->load(model, tinygltf::Material(), basePath);
+    // untextured. Keep the default in the same owning collection so it is
+    // destroyed exactly once like every other material.
+    auto defaultMaterial = std::make_unique<Material>();
+    if (!defaultMaterial->load(model, tinygltf::Material(), basePath))
+        return false;
+    Material* defaultMaterialPtr = defaultMaterial.get();
+    loadedMaterials.push_back(std::move(defaultMaterial));
 
-    const LoadContext context{loadedMeshes, loadedMaterials, defaultMaterial};
+    std::vector<MeshInstance> loadedInstances;
+    const LoadContext context{loadedMeshes, loadedMaterials, defaultMaterialPtr, loadedInstances};
 
     if (model.defaultScene >= 0 && static_cast<size_t>(model.defaultScene) < model.scenes.size())
     {
         for (const int nodeIndex : model.scenes[model.defaultScene].nodes)
-            loadNodes(model, nodeIndex, Matrix::Identity, meshMappings, context);
+        {
+            if (!loadNodes(model, nodeIndex, Matrix::Identity, meshMappings, context))
+                return false;
+        }
     }
     else
     {
         // No scene: draw every mesh with an identity transform.
-        for (Mesh* mesh : loadedMeshes)
-            meshInstances.push_back(makeInstance(mesh, context));
+        for (const auto& mesh : loadedMeshes)
+            loadedInstances.push_back(makeInstance(mesh.get(), context));
     }
 
-    // Meshes, materials and the default material not referenced by any
-    // instance are never rendered, so release them instead of keeping them
-    // alive for the lifetime of the model.
-    std::unordered_set<Mesh*> referencedMeshes;
-    std::unordered_set<Material*> referencedMaterials;
-    for (const MeshInstance& instance : meshInstances)
-    {
-        referencedMeshes.insert(instance.mesh);
-        referencedMaterials.insert(instance.material);
-    }
+    // Move ownership only after the complete load succeeds. Moving the
+    // unique_ptr containers does not move the pointed-to objects, so the
+    // non-owning instance pointers remain valid.
+    meshes = std::move(loadedMeshes);
+    materials = std::move(loadedMaterials);
+    meshInstances = std::move(loadedInstances);
 
-    for (Mesh* mesh : loadedMeshes)
-    {
-        if (!referencedMeshes.contains(mesh))
-        {
-            mesh->destroy();
-            delete mesh;
-        }
-    }
-
-    for (Material* material : loadedMaterials)
-    {
-        if (!referencedMaterials.contains(material))
-        {
-            material->destroy();
-            delete material;
-        }
-    }
-
-    if (!referencedMaterials.contains(defaultMaterial))
-    {
-        defaultMaterial->destroy();
-        delete defaultMaterial;
-    }
-
-    return !loadedMeshes.empty();
+    return !meshes.empty();
 }
 
 Model::MeshInstance Model::makeInstance(Mesh* mesh, const LoadContext& context) const
@@ -166,17 +143,17 @@ Model::MeshInstance Model::makeInstance(Mesh* mesh, const LoadContext& context) 
 
     const int materialIndex = mesh->getMaterialIndex();
     instance.material = materialIndex >= 0 && static_cast<size_t>(materialIndex) < context.loadedMaterials.size()
-                            ? context.loadedMaterials[materialIndex]
+                            ? context.loadedMaterials[materialIndex].get()
                             : context.defaultMaterial;
 
     return instance;
 }
 
-void Model::loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix& parentTransform,
-                      const std::vector<std::pair<UINT, UINT>>& meshMappings, const LoadContext& context)
+bool Model::loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix& parentTransform,
+                      const std::vector<std::pair<uint32_t, uint32_t>>& meshMappings, const LoadContext& context)
 {
     if (nodeIndex < 0 || static_cast<size_t>(nodeIndex) >= model.nodes.size())
-        return;
+        return false;
 
     const tinygltf::Node& node = model.nodes[nodeIndex];
 
@@ -187,11 +164,14 @@ void Model::loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix&
         // row-major and transforms are applied as row-vector * matrix, so the
         // two conventions cancel out and the values can be copied in order.
         float* dst = reinterpret_cast<float*>(&local);
-        for (UINT i = 0; i < 16; ++i)
+        for (size_t i = 0; i < 16; ++i)
             dst[i] = static_cast<float>(node.matrix[i]);
     }
     else
     {
+        if (!node.matrix.empty())
+            return false;
+
         Vector3 translation = Vector3::Zero;
         Vector3 scale = Vector3::One;
         Quaternion rotation = Quaternion::Identity;
@@ -212,55 +192,51 @@ void Model::loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix&
 
     const Matrix world = local * parentTransform;
 
-    if (node.mesh >= 0 && static_cast<size_t>(node.mesh) < meshMappings.size())
+    if (node.mesh >= 0)
     {
-        const auto [firstMesh, primitiveCount] = meshMappings[node.mesh];
+        const size_t meshIndex = static_cast<size_t>(node.mesh);
+        if (meshIndex >= meshMappings.size())
+            return false;
 
-        for (UINT i = 0; i < primitiveCount; ++i)
+        const auto [firstMesh, primitiveCount] = meshMappings[meshIndex];
+        if (firstMesh > context.loadedMeshes.size() ||
+            primitiveCount > context.loadedMeshes.size() - firstMesh)
+            return false;
+
+        for (uint32_t i = 0; i < primitiveCount; ++i)
         {
-            Mesh* mesh = context.loadedMeshes[firstMesh + i];
-
+            Mesh* mesh = context.loadedMeshes[firstMesh + i].get();
             MeshInstance instance = makeInstance(mesh, context);
             instance.transformations = world;
-            meshInstances.push_back(instance);
+            context.instances.push_back(instance);
         }
     }
 
     for (const int childIndex : node.children)
-        loadNodes(model, childIndex, world, meshMappings, context);
+    {
+        if (!loadNodes(model, childIndex, world, meshMappings, context))
+            return false;
+    }
+
+    return true;
 }
 
 bool Model::destroy()
 {
-    // Several instances can share the same mesh or material, so delete each
-    // one once.
-    std::unordered_set<Mesh*> uniqueMeshes;
-    std::unordered_set<Material*> uniqueMaterials;
-    for (const MeshInstance& instance : meshInstances)
-    {
-        uniqueMeshes.insert(instance.mesh);
-        uniqueMaterials.insert(instance.material);
-    }
-
-    for (Mesh* mesh : uniqueMeshes)
-    {
-        if (mesh)
-        {
-            mesh->destroy();
-            delete mesh;
-        }
-    }
-
-    for (Material* material : uniqueMaterials)
-    {
-        if (material)
-        {
-            material->destroy();
-            delete material;
-        }
-    }
-
     meshInstances.clear();
 
+    for (auto& mesh : meshes)
+    {
+        if (mesh)
+            mesh->destroy();
+    }
+    for (auto& material : materials)
+    {
+        if (material)
+            material->destroy();
+    }
+
+    meshes.clear();
+    materials.clear();
     return true;
 }

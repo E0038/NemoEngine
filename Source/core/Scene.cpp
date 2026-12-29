@@ -15,6 +15,7 @@ namespace
     // Test the ray against one mesh instance's oriented bounding box by
     // transforming the ray into mesh-local space. Returns the world-space hit
     // distance, or -1 on miss.
+    //it's a bit messy but works, maybe can be optimized or simplified
     float rayInstanceDistance(const Model::MeshInstance& instance, const Matrix& modelTransform,
                               const Ray& ray)
     {

@@ -22,6 +22,10 @@ void Material::destroy()
 bool Material::load(const tinygltf::Model& model, const tinygltf::Material& material,
                     const std::filesystem::path& basePath)
 {
+    destroy();
+    data = MaterialData{};
+    alphaMode = ALPHA_MODE_OPAQUE;
+
     name = material.name;
     type = METALLIC_ROUGHNESS;
 
@@ -40,120 +44,49 @@ bool Material::load(const tinygltf::Model& model, const tinygltf::Material& mate
                                         static_cast<float>(material.emissiveFactor[1]),
                                         static_cast<float>(material.emissiveFactor[2]))
                               : Vector3::Zero;
-    data.flags = 0;
-    data.texCoords = 0;
+    data.normalScale = static_cast<float>(material.normalTexture.scale);
+    data.occlusionStrength = static_cast<float>(material.occlusionTexture.strength);
 
-    // Descriptors
     shaderTable = app->getShaderDescriptors()->allocTable();
+    if (!shaderTable)
+        return false;
 
-    // Base Color Texture
-    if (material.pbrMetallicRoughness.baseColorTexture.index >= 0 &&
-        loadTexture(model, basePath, material.pbrMetallicRoughness.baseColorTexture.index,
-                    textures[TEX_SLOT_BASE_COLOUR]))
+    const auto loadTextureSlot = [&](const auto& textureInfo, UINT slot, UINT flag)
     {
-        data.flags |= FLAG_HAS_BASECOLOUR_TEX;
+        TextureInfo& output = textures[slot];
+        if (textureInfo.index >= 0 && loadTexture(model, basePath, textureInfo.index, output))
+        {
+            data.flags |= flag;
 
-        _ASSERTE(material.pbrMetallicRoughness.baseColorTexture.texCoord <= 1);
-        if (material.pbrMetallicRoughness.baseColorTexture.texCoord == 1)
-            data.texCoords |= FLAG_HAS_BASECOLOUR_TEX;
+            _ASSERTE(textureInfo.texCoord <= 1);
+            if (textureInfo.texCoord == 1)
+                data.texCoords |= flag;
 
-        shaderTable.createTextureShaderResourceView(textures[TEX_SLOT_BASE_COLOUR].texture.Get(),
-                                                    TEX_SLOT_BASE_COLOUR);
-    }
-    else
+            shaderTable.createTextureShaderResourceView(output.texture.Get(), slot);
+        }else
+        {
+            shaderTable.createNullTexture2D_SRV(slot);
+        }
+    };
+
+    loadTextureSlot(material.pbrMetallicRoughness.baseColorTexture, TEX_SLOT_BASE_COLOUR,
+                    FLAG_HAS_BASECOLOUR_TEX);
+    loadTextureSlot(material.pbrMetallicRoughness.metallicRoughnessTexture, TEX_SLOT_METALLIC_ROUGHNESS,
+                    FLAG_HAS_METALLICROUGHNESS_TEX);
+    loadTextureSlot(material.normalTexture, TEX_SLOT_NORMAL, FLAG_HAS_NORMAL_TEX);
+    loadTextureSlot(material.occlusionTexture, TEX_SLOT_OCCLUSION, FLAG_HAS_OCCLUSION_TEX);
+    loadTextureSlot(material.emissiveTexture, TEX_SLOT_EMISSIVE, FLAG_HAS_EMISSIVE_TEX);
+
+    if (data.flags & FLAG_HAS_NORMAL_TEX)
     {
-        shaderTable.createNullTexture2D_SRV(TEX_SLOT_BASE_COLOUR);
-    }
-
-    // Metallic Roughness Texture
-    if (material.pbrMetallicRoughness.metallicRoughnessTexture.index >= 0 &&
-        loadTexture(model, basePath, material.pbrMetallicRoughness.metallicRoughnessTexture.index,
-                    textures[TEX_SLOT_METALLIC_ROUGHNESS]))
-    {
-        data.flags |= FLAG_HAS_METALLICROUGHNESS_TEX;
-
-        _ASSERTE(material.pbrMetallicRoughness.metallicRoughnessTexture.texCoord <= 1);
-        if (material.pbrMetallicRoughness.metallicRoughnessTexture.texCoord == 1)
-            data.texCoords |= FLAG_HAS_METALLICROUGHNESS_TEX;
-
-        shaderTable.createTextureShaderResourceView(textures[TEX_SLOT_METALLIC_ROUGHNESS].texture.Get(),
-                                                    TEX_SLOT_METALLIC_ROUGHNESS);
-    }
-    else
-    {
-        shaderTable.createNullTexture2D_SRV(TEX_SLOT_METALLIC_ROUGHNESS);
-    }
-
-    // Normals Texture
-    if (material.normalTexture.index >= 0 &&
-        loadTexture(model, basePath, material.normalTexture.index, textures[TEX_SLOT_NORMAL]))
-    {
-        data.flags |= FLAG_HAS_NORMAL_TEX;
-
         const DXGI_FORMAT format = textures[TEX_SLOT_NORMAL].texture->GetDesc().Format;
         if (format == DXGI_FORMAT_BC5_TYPELESS || format == DXGI_FORMAT_BC5_UNORM || format == DXGI_FORMAT_BC5_SNORM)
             data.flags |= FLAG_HAS_COMPRESSED_NORMAL;
-
-        _ASSERTE(material.normalTexture.texCoord <= 1);
-        if (material.normalTexture.texCoord == 1)
-            data.texCoords |= FLAG_HAS_NORMAL_TEX;
-
-        shaderTable.createTextureShaderResourceView(textures[TEX_SLOT_NORMAL].texture.Get(), TEX_SLOT_NORMAL);
-    }
-    else
-    {
-        shaderTable.createNullTexture2D_SRV(TEX_SLOT_NORMAL);
     }
 
-    data.normalScale = static_cast<float>(material.normalTexture.scale);
-
-    // Occlusion Texture
-    if (material.occlusionTexture.index >= 0 &&
-        loadTexture(model, basePath, material.occlusionTexture.index, textures[TEX_SLOT_OCCLUSION]))
-    {
-        data.flags |= FLAG_HAS_OCCLUSION_TEX;
-
-        _ASSERTE(material.occlusionTexture.texCoord <= 1);
-        if (material.occlusionTexture.texCoord == 1)
-            data.texCoords |= FLAG_HAS_OCCLUSION_TEX;
-
-        shaderTable.createTextureShaderResourceView(textures[TEX_SLOT_OCCLUSION].texture.Get(), TEX_SLOT_OCCLUSION);
-    }
-    else
-    {
-        shaderTable.createNullTexture2D_SRV(TEX_SLOT_OCCLUSION);
-    }
-
-    data.occlusionStrength = static_cast<float>(material.occlusionTexture.strength);
-
-    // Emissive Texture
-    if (material.emissiveTexture.index >= 0 &&
-        loadTexture(model, basePath, material.emissiveTexture.index, textures[TEX_SLOT_EMISSIVE]))
-    {
-        data.flags |= FLAG_HAS_EMISSIVE_TEX;
-
-        _ASSERTE(material.emissiveTexture.texCoord <= 1);
-        if (material.emissiveTexture.texCoord == 1)
-            data.texCoords |= FLAG_HAS_EMISSIVE_TEX;
-
-        shaderTable.createTextureShaderResourceView(textures[TEX_SLOT_EMISSIVE].texture.Get(), TEX_SLOT_EMISSIVE);
-    }
-    else
-    {
-        shaderTable.createNullTexture2D_SRV(TEX_SLOT_EMISSIVE);
-    }
-
-    if (material.alphaMode == "BLEND")
-    {
-        alphaMode = ALPHA_MODE_BLEND;
-    }
-    else
-    {
-        alphaMode = ALPHA_MODE_OPAQUE;
-
-        if (material.alphaMode == "MASK")
-            data.alphaCutoff = static_cast<float>(material.alphaCutoff);
-    }
+    alphaMode = material.alphaMode == "BLEND" ? ALPHA_MODE_BLEND : ALPHA_MODE_OPAQUE;
+    if (material.alphaMode == "MASK")
+        data.alphaCutoff = static_cast<float>(material.alphaCutoff);
 
     return true;
 }

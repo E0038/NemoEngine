@@ -4,7 +4,7 @@
 
 #include "GameObject.h"
 
-// I copied the types from the reference to have a better skeleton, but the will remain unimplemented/virtual for now.
+// I copied the types from the reference to have a better skeleton, but the implmentation will be different.
 
 struct Directional
 {

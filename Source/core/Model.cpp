@@ -1,8 +1,6 @@
 #include "Globals.h"
 
 #include "Model.h"
-
-#include <cstring>
 #include <unordered_set>
 
 #define TINYGLTF_NO_STB_IMAGE_WRITE
@@ -11,9 +9,10 @@
 #define TINYGLTF_IMPLEMENTATION /* Only in one of the includes */
 #include "tiny_gltf.h"
 
+
 Model::~Model()
 {
-    destroy();
+    Model::destroy();
 }
 
 bool Model::load(const char* assetFileName)
@@ -32,10 +31,13 @@ bool Model::load(const char* assetFileName)
     {
         loadOk = gltfContext.LoadASCIIFromFile(&model, &error, &warning, assetFileName);
     }
-    else if (ext == ".glb")
+    //Only support gltf for now.
+    /*else if (ext == ".glb")
     {
+        //fixme: the binary glb fails with error:  No LoadImageData callback specified.
+        // gltfContext.SetImageLoader(loadImageCB, nullptr);
         loadOk = gltfContext.LoadBinaryFromFile(&model, &error, &warning, assetFileName);
-    }
+    }*/
     else
     {
         LOG("Error unrecognized model format %s", assetFileName);
@@ -204,7 +206,8 @@ void Model::loadNodes(const tinygltf::Model& model, int nodeIndex, const Matrix&
             scale = Vector3(static_cast<float>(node.scale[0]), static_cast<float>(node.scale[1]),
                             static_cast<float>(node.scale[2]));
 
-        local = Matrix::CreateScale(scale) * Matrix::CreateFromQuaternion(rotation) * Matrix::CreateTranslation(translation);
+        local = Matrix::CreateScale(scale) * Matrix::CreateFromQuaternion(rotation) *
+            Matrix::CreateTranslation(translation);
     }
 
     const Matrix world = local * parentTransform;

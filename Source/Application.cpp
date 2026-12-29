@@ -19,6 +19,7 @@
 Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tickIndex(0)
 {
     //register modules
+    this->hWnd = static_cast<HWND>(hWnd);
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
     modules.push_back(targetDescriptors = new ModuleTargetDescriptors());

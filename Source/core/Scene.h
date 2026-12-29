@@ -4,6 +4,7 @@
 
 #include "GameObject.h"
 #include "Light.h"
+#include "Model.h"
 #include "dx12/RenderTarget.h"
 
 class Model;

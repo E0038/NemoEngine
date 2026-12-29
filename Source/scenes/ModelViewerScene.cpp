@@ -2,7 +2,6 @@
 #include "ModelViewerScene.h"
 
 #include <shobjidl.h>
-
 #include <filesystem>
 
 #include "Application.h"
@@ -31,7 +30,7 @@ void ModelViewerScene::drawUI()
 
     bool pickActive;
     {
-        std::lock_guard lock(pickMutex);
+        std::lock_guard lock(filePickerMutex);
         pickActive = pickInProgress;
     }
 
@@ -49,7 +48,7 @@ void ModelViewerScene::drawUI()
 
 void ModelViewerScene::requestPick()
 {
-    std::lock_guard lock(pickMutex);
+    std::lock_guard lock(filePickerMutex);
     if (pickInProgress || modelLoading)
         return;
 
@@ -63,38 +62,41 @@ void ModelViewerScene::requestPick()
 
 void ModelViewerScene::pickOnWorker()
 {
+    //ms docs : https://learn.microsoft.com/en-us/windows/win32/learnwin32/example--the-open-dialog-box
+    //
     // The file dialog needs an STA COM apartment. It runs on this worker
     // thread so the main thread never blocks inside a modal message loop.
-    const HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(comResult))
-    {
-        ComPtr<IFileOpenDialog> dialog;
-        if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
-        {
-            const COMDLG_FILTERSPEC filters[] = {
-                {L"glTF/GLB models", L"*.gltf;*.glb"},
-                {L"All files", L"*.*"}
-            };
-            dialog->SetFileTypes(static_cast<UINT>(_countof(filters)), filters);
-            dialog->SetTitle(L"Select a model to load");
+    const HRESULT comResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    ComPtr<IFileOpenDialog> dialog;
+    bool ck = SUCCEEDED(comResult);
 
-            if (SUCCEEDED(dialog->Show(nullptr)))
-            {
-                ComPtr<IShellItem> item;
-                PWSTR path = nullptr;
-                if (SUCCEEDED(dialog->GetResult(&item)) &&
-                    SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)))
-                {
-                    std::lock_guard lock(pickMutex);
-                    pickedPath = std::filesystem::path(path).string();
-                    CoTaskMemFree(path);
-                }
+    ck = ck && SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)));
+
+    if (ck)
+    {
+        const COMDLG_FILTERSPEC filters[] = {
+            {L"glTF models", L"*.gltf"},
+            // {L"All files", L"*.*"}
+            // for now, I remove the glb support because i not sure about glb load image implementation
+        };
+        ck = ck && SUCCEEDED(dialog->SetFileTypes(1, filters));
+        ck = ck && SUCCEEDED(dialog->SetTitle(L"Select a model to load"));
+        ck = ck && SUCCEEDED(dialog->Show(app->getWIN32WindowHandler()));
+
+        if (ck){
+            ComPtr<IShellItem> item;
+            PWSTR path = nullptr;
+            ck  = SUCCEEDED(dialog->GetResult(&item)) &&  SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path));
+            if (ck){
+                std::lock_guard lock(filePickerMutex);
+                pickedPath = std::filesystem::path(path).string();
+                CoTaskMemFree(path);
             }
         }
         CoUninitialize();
     }
 
-    std::lock_guard lock(pickMutex);
+    std::lock_guard lock(filePickerMutex);
     pickInProgress = false;
 }
 
@@ -102,16 +104,16 @@ void ModelViewerScene::processPickedPath()
 {
     std::optional<std::string> path;
     {
-        std::lock_guard lock(pickMutex);
+        std::lock_guard lock(filePickerMutex);
         path = std::move(pickedPath);
         pickedPath.reset();
     }
 
     if (path)
-        startAsyncLoadModel(*path);
+        loadModelAsync(*path);
 }
 
-void ModelViewerScene::startAsyncLoadModel(const std::string& path)
+void ModelViewerScene::loadModelAsync(const std::string& path)
 {
     loadingModelName = std::filesystem::path(path).filename().string();
     modelLoading = true;

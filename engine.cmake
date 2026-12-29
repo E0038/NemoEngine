@@ -2,7 +2,7 @@ add_subdirectory(Source/3rdParty/DirectXTex)
 
 set(CMAKE_WIN32_EXECUTABLE ON)
 set(CMAKE_CXX_COMPILER_ID "MSVC")
-set(MSVC_VERSION VS 18.0) #17 2022 18: 2026
+set(MSVC_VERSION VS 17.0) #17 2022 18: 2026
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -36,6 +36,7 @@ include(cmake/shaders.cmake)
 # ---------------------------------------------------------------------------
 add_executable(${PROJECT_NAME} WIN32
 #        Source/d3dx12.h
+        Source/targetver.h
         Source/Application.h
         Source/Application.cpp
         Source/Engine.rc
@@ -56,7 +57,6 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/debug/debug_draw.hpp
         Source/dx12/debug/DebugDrawPass.cpp
         Source/dx12/debug/DebugDrawPass.h
-        Source/targetver.h
 
 #       Directx12 modules
         Source/dx12/ModuleD3D12.cpp

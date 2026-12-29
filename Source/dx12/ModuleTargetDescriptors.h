@@ -6,8 +6,7 @@
 class ModuleTargetDescriptors : public Module
 {
 public:
-    ModuleTargetDescriptors();
-    ~ModuleTargetDescriptors() override;
+    ModuleTargetDescriptors() = default;
 
     bool init() override;
 
@@ -15,14 +14,14 @@ public:
      * Allocates an RTV descriptor from the pool and creates the view.
      * @return the RTV handle, or 0 on failure
      */
-    UINT createRTV(ID3D12Resource* resource);
-    UINT createRTV(ID3D12Resource* resource, uint32_t arraySlice, uint32_t mipSlice, DXGI_FORMAT format);
+    uint32_t createRenderTargetView(ID3D12Resource* resource);
+    uint32_t createRenderTargetView(ID3D12Resource* resource, uint32_t arraySlice, uint32_t mipSlice, DXGI_FORMAT format);
 
     /**
      * Allocates a DSV descriptor from the pool and creates the view.
      * @return the DSV handle, or 0 on failure
      */
-    UINT createDSV(ID3D12Resource* resource);
+    uint32_t createDepthStencilView(ID3D12Resource* resource);
 
     /**
      * RTV/DSV descriptors live in CPU-only heaps; they are consumed when the
@@ -34,14 +33,14 @@ public:
         return CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuStartRT, rtHandles.indexFromHandle(handle), rtDescriptorSize);
     }
 
-    void releaseDSV(UINT handle);
+    void releaseDSV(uint32_t handle);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getDSVCPUHandle(UINT handle) const
     {
         return CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuStartDS, dsHandles.indexFromHandle(handle), dsDescriptorSize);
     }
 
-    [[nodiscard]] bool isValidRTV(UINT handle) const { return rtHandles.validHandle(handle); }
-    [[nodiscard]] bool isValidDSV(UINT handle) const { return dsHandles.validHandle(handle); }
+    [[nodiscard]] bool isValidRTV(uint32_t handle) const { return rtHandles.validHandle(handle); }
+    [[nodiscard]] bool isValidDSV(uint32_t handle) const { return dsHandles.validHandle(handle); }
 
 private:
     enum { MAX_NUM_TARGETS = 256, MAX_NUM_DEPTHS = 128 };

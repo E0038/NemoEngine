@@ -1,7 +1,6 @@
 #pragma once
 #include "core/Model.h"
 #include "core/Scene.h"
-#include "dx12/debug/DebugDrawPass.h"
 
 class DuckScene : public Scene
 {

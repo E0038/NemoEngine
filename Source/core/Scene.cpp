@@ -1,7 +1,7 @@
 #include "Globals.h"
 #include "Scene.h"
 
-#include <array>
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 
@@ -12,52 +12,11 @@
 
 namespace
 {
-    // Ray vs AABB slab test. The ray is origin + t * direction. Returns the t
-    // value of the entry point (0 if the origin is inside the box), or -1 on
-    // miss. direction does not need to be normalized.
-    float rayAabbDistance(const Vector3& rayOrigin, const Vector3& rayDirection,
-                          const Vector3& boxMin, const Vector3& boxMax)
-    {
-        const std::array<float, 3> originCoords{rayOrigin.x, rayOrigin.y, rayOrigin.z};
-        const std::array<float, 3> directionCoords{rayDirection.x, rayDirection.y, rayDirection.z};
-        const std::array<float, 3> minCoords{boxMin.x, boxMin.y, boxMin.z};
-        const std::array<float, 3> maxCoords{boxMax.x, boxMax.y, boxMax.z};
-
-        float tEnter = 0.0f;
-        float tExit = FLT_MAX;
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            const float directionComponent = directionCoords[axis];
-            if (std::abs(directionComponent) < 1e-8f)
-            {
-                // Parallel to this slab: the ray must already be inside it.
-                if (originCoords[axis] < minCoords[axis] || originCoords[axis] > maxCoords[axis])
-                    return -1.0f;
-                continue;
-            }
-
-            float tMinPlane = (minCoords[axis] - originCoords[axis]) / directionComponent;
-            float tMaxPlane = (maxCoords[axis] - originCoords[axis]) / directionComponent;
-            if (tMinPlane > tMaxPlane)
-                std::swap(tMinPlane, tMaxPlane);
-
-            tEnter = std::max(tEnter, tMinPlane);
-            tExit = std::min(tExit, tMaxPlane);
-            if (tEnter > tExit)
-                return -1.0f; // the per-axis intervals do not overlap: miss
-        }
-
-        if (tExit < 0.0f)
-            return -1.0f; // the box is behind the ray origin
-
-        return tEnter >= 0.0f ? tEnter : 0.0f;
-    }
-
-    // Exact world-space hit distance for one mesh instance: the ray is tested
-    // against the instance's oriented bounding box by transforming it into
-    // mesh-local space. Returns -1 on miss.
+    // Test the ray against one mesh instance's oriented bounding box by
+    // transforming the ray into mesh-local space. Returns the world-space hit
+    // distance, or -1 on miss.
     float rayInstanceDistance(const Model::MeshInstance& instance, const Matrix& modelTransform,
-                              const Vector3& rayOrigin, const Vector3& rayDir)
+                              const Ray& ray)
     {
         if (!instance.mesh || !instance.mesh->isValid())
             return -1.0f;
@@ -65,19 +24,24 @@ namespace
         const Matrix world = instance.transformations * modelTransform;
         const Matrix invWorld = world.Invert();
 
-        const Vector3 localOrigin = Vector3::Transform(rayOrigin, invWorld);
-        const Vector3 localDir = Vector3::TransformNormal(rayDir, invWorld);
+        const Vector3 localOrigin = Vector3::Transform(ray.position, invWorld);
+        Vector3 localDirection = Vector3::TransformNormal(ray.direction, invWorld);
 
-        const BoundingBox& box = instance.mesh->getBoundingBox();
-        const Vector3 boxMin = box.Center - box.Extents;
-        const Vector3 boxMax = box.Center + box.Extents;
+        // SimpleMath's ray/box test requires a normalized direction.
+        const float localDirectionLength = localDirection.Length();
+        if (localDirectionLength < 1e-8f)
+            return -1.0f;
+        localDirection /= localDirectionLength;
 
-        const float tHit = rayAabbDistance(localOrigin, localDir, boxMin, boxMax);
-        if (tHit < 0.0f)
+        const Ray localRay(localOrigin, localDirection);
+        float localHit = 0.0f;
+        if (!localRay.Intersects(instance.mesh->getBoundingBox(), localHit))
             return -1.0f;
 
-        const Vector3 worldHit = Vector3::Transform(localOrigin + localDir * tHit, world);
-        return (worldHit - rayOrigin).Length();
+        // A negative entry distance means the ray origin is inside the box.
+        localHit = std::max(localHit, 0.0f);
+        const Vector3 worldHit = Vector3::Transform(localOrigin + localDirection * localHit, world);
+        return (worldHit - ray.position).Length();
     }
 } // namespace
 
@@ -144,13 +108,10 @@ bool Scene::getModelBoxCorners(const Model* model, Vector3 corners[8]) const
     if (!model)
         return false;
 
-    // Merge the instance boxes in model space, then transform the resulting
-    // box by the model transform: one oriented box per model that follows
-    // the model's rotation.
-    const Matrix modelTransform = model->getTransform();
+    Matrix modelTransform = model->getTransform();
     Vector3 mins(FLT_MAX, FLT_MAX, FLT_MAX);
     Vector3 maxs(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-    bool any = false;
+    bool hasValidMesh = false;
 
     for (const Model::MeshInstance& instance : model->getMeshInstances())
     {
@@ -166,11 +127,11 @@ bool Scene::getModelBoxCorners(const Model* model, Vector3 corners[8]) const
             const Vector3 modelCorner = Vector3::Transform(corner, instance.transformations);
             mins = Vector3::Min(mins, modelCorner);
             maxs = Vector3::Max(maxs, modelCorner);
-            any = true;
+            hasValidMesh = true;
         }
     }
 
-    if (!any)
+    if (!hasValidMesh)
         return false;
 
     const Vector3 center = (mins + maxs) * 0.5f;
@@ -196,6 +157,7 @@ bool Scene::getSelectedModelBoxCorners(Vector3 corners[8]) const
     return getModelBoxCorners(selectedModel, corners);
 }
 
+//references: https://stackoverflow.com/questions/2093096/implementing-ray-picking
 Model* Scene::pickModel(const Vector2& uv, const Matrix& view, const Matrix& proj) const
 {
     const auto* models = getModels();
@@ -204,12 +166,12 @@ Model* Scene::pickModel(const Vector2& uv, const Matrix& view, const Matrix& pro
 
     // Build a world-space ray by unprojecting the viewport UV.
     const Matrix invViewProj = (view * proj).Invert();
-    const float ndcX = uv.x * 2.0f - 1.0f;
-    const float ndcY = 1.0f - uv.y * 2.0f;
+    const float nearClickX = uv.x * 2.0f - 1.0f;
+    const float nearClickY = 1.0f - uv.y * 2.0f;
 
     const auto unproject = [&](float z, Vector3& out)
     {
-        const Vector4 p = Vector4::Transform(Vector4(ndcX, ndcY, z, 1.0f), invViewProj);
+        const Vector4 p = Vector4::Transform(Vector4(nearClickX, nearClickY, z, 1.0f), invViewProj);
         if (std::abs(p.w) < 1e-6f)
             return false;
         out = Vector3(p.x / p.w, p.y / p.w, p.z / p.w);
@@ -220,10 +182,11 @@ Model* Scene::pickModel(const Vector2& uv, const Matrix& view, const Matrix& pro
     if (!unproject(0.0f, rayOrigin) || !unproject(1.0f, rayFar))
         return nullptr;
 
-    Vector3 rayDir = rayFar - rayOrigin;
-    if (rayDir.LengthSquared() < 1e-12f)
+    Vector3 rayDirection = rayFar - rayOrigin;
+    if (rayDirection.LengthSquared() < 1e-12f)
         return nullptr;
-    rayDir.Normalize();
+    rayDirection.Normalize();
+    const Ray ray(rayOrigin, rayDirection);
 
     Model* best = nullptr;
     float bestDist = FLT_MAX;
@@ -237,7 +200,7 @@ Model* Scene::pickModel(const Vector2& uv, const Matrix& view, const Matrix& pro
 
         for (const Model::MeshInstance& instance : model->getMeshInstances())
         {
-            const float dist = rayInstanceDistance(instance, modelTransform, rayOrigin, rayDir);
+            const float dist = rayInstanceDistance(instance, modelTransform, ray);
             if (dist >= 0.0f && dist < bestDist)
             {
                 bestDist = dist;

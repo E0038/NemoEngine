@@ -111,7 +111,7 @@ bool RenderTarget::createResources(ID3D12Device5* device, UINT w, UINT h)
         return false;
     color->SetName(L"Scene Color Target");
 
-    rtvHandle = targets->createRTV(color.Get());
+    rtvHandle = targets->createRenderTargetView(color.Get());
     if (!rtvHandle)
         return false;
 
@@ -135,7 +135,7 @@ bool RenderTarget::createResources(ID3D12Device5* device, UINT w, UINT h)
         return false;
     depth->SetName(L"Scene Depth Buffer");
 
-    dsvHandle = targets->createDSV(depth.Get());
+    dsvHandle = targets->createDepthStencilView(depth.Get());
     if (!dsvHandle)
         return false;
 

@@ -1,7 +1,6 @@
 #pragma once
 #include "Globals.h"
 #include "core/Scene.h"
-#include "../dx12/RenderTarget.h"
 #include "dx12/ModuleSampler.h"
 #include "dx12/ShaderTable.h"
 #include "dx12/debug/DebugDrawPass.h"

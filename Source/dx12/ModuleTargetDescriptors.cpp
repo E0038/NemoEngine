@@ -4,8 +4,6 @@
 #include "Application.h"
 #include "dx12/ModuleD3D12.h"
 
-ModuleTargetDescriptors::ModuleTargetDescriptors() = default;
-ModuleTargetDescriptors::~ModuleTargetDescriptors() = default;
 
 bool ModuleTargetDescriptors::init()
 {
@@ -34,7 +32,7 @@ bool ModuleTargetDescriptors::init()
     return true;
 }
 
-UINT ModuleTargetDescriptors::createRTV(ID3D12Resource* resource)
+uint32_t ModuleTargetDescriptors::createRenderTargetView(ID3D12Resource* resource)
 {
     if (!heapRT || !resource)
         return 0;
@@ -47,8 +45,8 @@ UINT ModuleTargetDescriptors::createRTV(ID3D12Resource* resource)
     return handle;
 }
 
-UINT ModuleTargetDescriptors::createRTV(ID3D12Resource* resource, uint32_t arraySlice, uint32_t mipSlice,
-                                        DXGI_FORMAT format)
+uint32_t ModuleTargetDescriptors::createRenderTargetView(ID3D12Resource* resource, uint32_t arraySlice, uint32_t mipSlice,
+                                            DXGI_FORMAT format)
 {
     if (!heapRT || !resource)
         return 0;
@@ -79,12 +77,12 @@ UINT ModuleTargetDescriptors::createRTV(ID3D12Resource* resource, uint32_t array
     return handle;
 }
 
-UINT ModuleTargetDescriptors::createDSV(ID3D12Resource* resource)
+uint32_t ModuleTargetDescriptors::createDepthStencilView(ID3D12Resource* resource)
 {
     if (!heapDS || !resource)
         return 0;
 
-    const UINT handle = dsHandles.allocHandle();
+    const uint32_t handle = dsHandles.allocHandle();
     if (!handle)
         return 0;
 
@@ -92,13 +90,13 @@ UINT ModuleTargetDescriptors::createDSV(ID3D12Resource* resource)
     return handle;
 }
 
-void ModuleTargetDescriptors::releaseRTV(UINT handle)
+void ModuleTargetDescriptors::releaseRTV(uint32_t handle)
 {
     if (handle && rtHandles.validHandle(handle))
         rtHandles.freeHandle(handle);
 }
 
-void ModuleTargetDescriptors::releaseDSV(UINT handle)
+void ModuleTargetDescriptors::releaseDSV(uint32_t handle)
 {
     if (handle && dsHandles.validHandle(handle))
         dsHandles.freeHandle(handle);

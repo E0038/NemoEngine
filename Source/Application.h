@@ -40,6 +40,8 @@ public:
     [[nodiscard]] ModuleSampler* getSamplers() const { return  samplers;}
     [[nodiscard]] ModuleUI* getUI() const { return ui;}
     [[nodiscard]] ModuleScenes* getSceneModule() const { return sceneModule;}
+    [[nodiscard]] HWND getWIN32WindowHandler() const { return hWnd;}
+
 
     [[nodiscard]] bool isPaused() const { return paused; }
 
@@ -70,6 +72,7 @@ private:
     uint64_t tickSum = 0;
     uint64_t elapsedMilis = 0;
     bool paused = false;
+    HWND hWnd;
 };
 
 extern Application* app;

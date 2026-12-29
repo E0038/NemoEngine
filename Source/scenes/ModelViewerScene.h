@@ -25,7 +25,7 @@ private:
     void requestPick();
     void pickOnWorker();
     void processPickedPath();
-    void startAsyncLoadModel(const std::string& path);
+    void loadModelAsync(const std::string& path);
     void processFinishedModelLoad();
 
     std::vector<Model*> models;
@@ -33,13 +33,11 @@ private:
     ComPtr<ID3D12RootSignature> rootSignature;
     ComPtr<ID3D12PipelineState> pso;
 
-    // The file dialog runs on its own STA thread: showing a modal dialog on
-    // the main thread would run a nested message loop and re-enter
-    // app->update() in the middle of an ImGui frame.
+    // The file dialog runs on its own thread to avoid app from crashing.
     std::jthread pickerThread;
-    std::mutex pickMutex;
+    std::mutex filePickerMutex;
     std::optional<std::string> pickedPath;
-    bool pickInProgress = false; // guarded by pickMutex
+    bool pickInProgress = false;
 
     std::future<std::unique_ptr<Model>> modelLoadFuture;
     bool modelLoading = false;

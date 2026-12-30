@@ -77,6 +77,8 @@ add_executable(${PROJECT_NAME} WIN32
         Source/dx12/ModuleScenes.h
         Source/dx12/RenderTarget.cpp
         Source/dx12/RenderTarget.h
+        Source/dx12/ModuleRingBuffer.cpp
+        Source/dx12/ModuleRingBuffer.h
 
         #core game objects new files WIP
         Source/core/GameObject.h

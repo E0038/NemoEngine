@@ -8,6 +8,7 @@
 #include "dx12/ModuleScenes.h"
 #include "dx12/ModuleShaderDescriptors.h"
 #include "dx12/ModuleTargetDescriptors.h"
+#include "dx12/ModuleRingBuffer.h"
 
 #include "scenes/Assignment1Scene.h"
 #include "scenes/DuckScene.h"
@@ -22,6 +23,7 @@ Application::Application(int argc, wchar_t** argv, void* hWnd) : tickList(), tic
     this->hWnd = static_cast<HWND>(hWnd);
     modules.push_back(new ModuleInput(static_cast<HWND>(hWnd)));
     modules.push_back(d3d12 = new ModuleD3D12(static_cast<HWND>(hWnd)));
+    modules.push_back(ringBuffer = new ModuleRingBuffer(d3d12));
     modules.push_back(targetDescriptors = new ModuleTargetDescriptors());
     modules.push_back(resources = new ModuleResources());
     modules.push_back(shaderDescriptors = new ModuleShaderDescriptors());

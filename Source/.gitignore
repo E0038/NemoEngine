@@ -3,3 +3,6 @@ build
 bin
 .vs
 *.aps
+
+#nutget packages
+packages

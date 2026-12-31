@@ -9,6 +9,8 @@ public:
     constexpr static unsigned SCENE_SHOW_AXIS = 1 << 1;
     constexpr static unsigned SCENE_SHOW_GIZMO = 1 << 2;
     constexpr static unsigned SCENE_MATERIAL_USE_TEXTURE = 1 << 3;
+    constexpr static unsigned SCENE_SHOW_VERTICES = 1 << 4;
+    constexpr static unsigned SCENE_SHOW_BBOX = 1 << 5;
 
     struct SceneOptions
     {
@@ -29,8 +31,9 @@ public:
     // True while the Scene window is the focused ImGui window.
     [[nodiscard]] bool isSceneWindowFocused() const;
 
-    // Animated indeterminate progress bar with a label, used for loading
-    // feedback (scene loading, model loading, file picker).
+    /**
+     * Animated indeterminate spinner with a label, used for loading
+    */
     static void DrawLoadingIndicator(const char* label);
 
 private:

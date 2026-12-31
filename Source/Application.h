@@ -18,6 +18,7 @@ class ModuleTargetDescriptors;
 class ModuleD3D12;
 class ModuleScenes;
 class Module;
+class ModuleRingBuffer;
 
 class Application
 {
@@ -41,6 +42,7 @@ public:
     [[nodiscard]] ModuleUI* getUI() const { return ui;}
     [[nodiscard]] ModuleScenes* getSceneModule() const { return sceneModule;}
     [[nodiscard]] HWND getWIN32WindowHandler() const { return hWnd;}
+    [[nodiscard]] ModuleRingBuffer* getRingBuffer() const { return ringBuffer;}
 
 
     [[nodiscard]] bool isPaused() const { return paused; }
@@ -73,6 +75,7 @@ private:
     uint64_t elapsedMilis = 0;
     bool paused = false;
     HWND hWnd;
+    ModuleRingBuffer* ringBuffer;
 };
 
 extern Application* app;

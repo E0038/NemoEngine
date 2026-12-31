@@ -23,7 +23,7 @@ struct RingBufferAllocation
 class ModuleRingBuffer : public Module
 {
 public:
-    static constexpr size_t DEFAULT_CAPACITY = 10ull * 1024ull * 1024ull;
+    static constexpr size_t DEFAULT_CAPACITY = 10ull<<20; //note to Michel: it's 10MiB seams to be a bit large it's this correct?
     static constexpr size_t ALIGNMENT = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
     explicit ModuleRingBuffer(ModuleD3D12* d3d12, size_t capacity = DEFAULT_CAPACITY);
     bool init() override;

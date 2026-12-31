@@ -10,7 +10,7 @@ Thanks for your interest in contributing to NemoEngine! This guide covers the pr
   - `Source/input/` — keyboard, mouse, and gamepad input modules.
   - `Source/imgui/` — ImGui integration and UI modules.
   - `Source/scenes/` — Scenes folder / new exercises implemented as scenes.
-  - `Source/shaders/` — HLSL shaders.
+  - `Source/shaders/` — HLSL shaders. **Important Note**: I'm using row_major in the shaders this is different from the references so no Transpose in the cpp but make sure to declare the types in the shader as row_major.
   - `Source/3rdParty/` — vendored third-party libraries (ImGui, ImGuizmo, DirectXTex, tinygltf, etc.).
 - `Game/` — runtime assets and the built executable.
 - `cmake/` — CMake helper files (`dependencies.cmake`, `shaders.cmake`). External dependencies (DirectXMath, WinPixEventRuntime) are fetched automatically by CMake.

@@ -7,11 +7,19 @@ This project is licensed under the GPLv3 License - see the [LICENSE](LICENCE.md)
 
 ## Project structure
 The project is structured as follows:
-- Source: Contains the source code for the engine.
-- Source/dx12: Contains the DirectX 12 specific code for the engine.
-- Source/3rdParty: Contains vendored third party libraries used by the engine.
-- Game: Contains the assets for the engine to run
-- CMakeLists.txt: Contains the build configuration for the engine
+- `Source/` — engine source code (C++23, DirectX 12, Windows only).
+  - `Source/dx12/` — DirectX 12 backend modules (resources, descriptors, render targets, shaders).
+  - `Source/core/` — core game objects (`Scene`, `GameObject`, `Model`, `Material`, `Light`).
+  - `Source/input/` — keyboard, mouse, and gamepad input modules.
+  - `Source/imgui/` — ImGui integration and UI modules.
+  - `Source/scenes/` — Scenes folder / new exercises implemented as scenes.
+  - `Source/shaders/` — HLSL shaders. **Important Note**: I'm using row_major in the shaders this is different from the references so no Transpose in the cpp but make sure to declare the types in the shader as row_major.
+  - `Source/3rdParty/` — vendored third-party libraries (ImGui, ImGuizmo, DirectXTex, tinygltf, etc.).
+- `Game/` — runtime assets and the built executable.
+- `cmake/` — CMake helper files (`dependencies.cmake`, `shaders.cmake`). External dependencies (DirectXMath, WinPixEventRuntime) are fetched automatically by CMake.
+- `engine.cmake` — main build configuration (source list, compiler flags, PCH).
+- `CMakeLists.txt` — root CMake entry point.
+
 
 ## Getting Started
 To build you can choose 2 ways to build the project one using the cmake configuration on the root or the Visual Studio solution file located in the Sources the preferred way for me, it's with cmake but the class requirement say that should work with VS, so I leave both for now.

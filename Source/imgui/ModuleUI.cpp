@@ -333,7 +333,7 @@ void ModuleUI::SceneOptionsUI()
     }
 
     ImGui::Text("FPS: [%.0f], Avg. elapsed (Ms): [%g]",
-                (app->getFPS()), (app->getAvgElapsedMs()));
+                app->getFPS(), app->getAvgElapsedMs());
     ImGui::Separator();
 
     ImGui::CheckboxFlags("Show grid", &sceneOptions.flags, SCENE_SHOW_GRID);

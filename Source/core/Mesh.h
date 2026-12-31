@@ -44,6 +44,7 @@ public:
 
     [[nodiscard]] D3D12_VERTEX_BUFFER_VIEW vertex_buffer_view() const { return vertexBufferView; }
     [[nodiscard]] D3D12_INDEX_BUFFER_VIEW index_buffer_view() const { return indexBufferView; }
+    [[nodiscard]] static const D3D12_INPUT_LAYOUT_DESC& getInputLayoutDesc() { return inputLayoutDesc; }
 
 private:
     static constexpr uint32_t numVertexAttribs = 5;

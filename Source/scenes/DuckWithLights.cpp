@@ -6,6 +6,8 @@
 
 #include "Application.h"
 #include "core/Model.h"
+#include "core/Mesh.h"
+#include "dx12/ConstantBufferLayouts.h"
 #include "dx12/ModuleCamera.h"
 #include "dx12/ModuleD3D12.h"
 #include "dx12/ModuleSampler.h"
@@ -32,16 +34,16 @@ bool DuckWithLights::createRootSignature(D3D12_GRAPHICS_PIPELINE_STATE_DESC& pso
     auto device = app->getDX12Module()->getDevice();
 
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
-    CD3DX12_ROOT_PARAMETER rootParameters[5] = {};
+    CD3DX12_ROOT_PARAMETER rootParameters[ROOT_COUNT] = {};
     CD3DX12_DESCRIPTOR_RANGE srvRange, sampRange;
     srvRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0); // t0
-    sampRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, 4, 0); // s0 (samplers need their own table)
-    rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
-    rootParameters[1].InitAsConstantBufferView(1, 0, D3D12_SHADER_VISIBILITY_ALL);
-    rootParameters[2].InitAsConstantBufferView(2, 0, D3D12_SHADER_VISIBILITY_ALL);
-    rootParameters[3].InitAsDescriptorTable(1, &srvRange, D3D12_SHADER_VISIBILITY_PIXEL);
-    rootParameters[4].InitAsDescriptorTable(1, &sampRange, D3D12_SHADER_VISIBILITY_PIXEL);
-    rootSignatureDesc.Init(5, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    sampRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, ModuleSampler::MAX_SAMPLERS, 0); // s0
+    rootParameters[ROOT_MVP].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
+    rootParameters[ROOT_PER_INSTANCE].InitAsConstantBufferView(1, 0, D3D12_SHADER_VISIBILITY_ALL);//b1
+    rootParameters[ROOT_PER_FRAME].InitAsConstantBufferView(2, 0, D3D12_SHADER_VISIBILITY_ALL);//b2
+    rootParameters[ROOT_MATERIAL_SRV].InitAsDescriptorTable(1, &srvRange, D3D12_SHADER_VISIBILITY_PIXEL);
+    rootParameters[ROOT_SAMPLER].InitAsDescriptorTable(1, &sampRange, D3D12_SHADER_VISIBILITY_PIXEL);
+    rootSignatureDesc.Init(ROOT_COUNT, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> blob;
     if (FAILED(D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)))
@@ -58,25 +60,12 @@ bool DuckWithLights::createRootSignature(D3D12_GRAPHICS_PIPELINE_STATE_DESC& pso
 bool DuckWithLights::createPipelineState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
 {
     auto device = app->getDX12Module()->getDevice();
-    // Mesh::Vertex exactly.
-    D3D12_INPUT_ELEMENT_DESC layout[] = {
-        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-        {
-            "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(Mesh::Vertex, texCoord0),
-            D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0
-        },
-     {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}
-    };
-
     //shaders
     auto dataVS = DX::ReadData(L"DuckVS.cso");
     auto dataPS = DX::ReadData(L"DuckPS.cso");
     psoDesc.VS = {.pShaderBytecode = dataVS.data(), .BytecodeLength = dataVS.size()};
     psoDesc.PS = {.pShaderBytecode = dataPS.data(), .BytecodeLength = dataPS.size()};
-    psoDesc.InputLayout = {
-        .pInputElementDescs = layout,
-        .NumElements = sizeof(layout) / sizeof(D3D12_INPUT_ELEMENT_DESC)
-    };
+    psoDesc.InputLayout = Mesh::getInputLayoutDesc();
     psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
     psoDesc.NumRenderTargets = 1;
@@ -154,7 +143,7 @@ void DuckWithLights::render(ID3D12GraphicsCommandList* commandList)
 
         ID3D12DescriptorHeap* descriptorHeaps[] = {descriptors->getHeap().Get(), samplers->getHeap().Get()};
         commandList->SetDescriptorHeaps(2, descriptorHeaps);
-        commandList->SetGraphicsRootDescriptorTable(2, samplers->GetGPUHandle(ModuleSampler::LINEAR_WRAP));
+        commandList->SetGraphicsRootDescriptorTable(ROOT_SAMPLER, samplers->GetGPUHandle(ModuleSampler::LINEAR_WRAP));
 
         if (duckModel)
         {
@@ -164,11 +153,11 @@ void DuckWithLights::render(ID3D12GraphicsCommandList* commandList)
                     continue;
 
                 const Matrix mvp = instance.transformations * modelTransform * view * proj;
-                commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
+                commandList->SetGraphicsRoot32BitConstants(ROOT_MVP, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
 
                 if (instance.material && instance.material->getShaderTable())
                     commandList->SetGraphicsRootDescriptorTable(
-                        1,
+                        ROOT_MATERIAL_SRV,
                         instance.material->getShaderTable().getGPUHandle(Material::TEX_SLOT_BASE_COLOUR)
                     );
 

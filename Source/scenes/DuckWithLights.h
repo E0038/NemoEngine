@@ -15,6 +15,17 @@ public:
     [[nodiscard]] Model* getDefaultSelectedModel() const override { return duckModel; };
 
 private:
+    // just to make the code more readable I was starting to get confused with the parameter magic numbers.
+    enum RootParameter : UINT
+    {
+        ROOT_MVP = 0,
+        ROOT_PER_INSTANCE,
+        ROOT_PER_FRAME,
+        ROOT_MATERIAL_SRV,
+        ROOT_SAMPLER,
+        ROOT_COUNT
+    };
+
     bool loadLights();
     bool loadModel();
     bool createRootSignature(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc);

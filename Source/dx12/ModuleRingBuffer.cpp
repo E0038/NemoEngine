@@ -1,7 +1,9 @@
 #include "Globals.h"
 #include "ModuleRingBuffer.h"
 
+#include "Application.h"
 #include "ModuleD3D12.h"
+#include "ModuleResources.h"
 
 #include <algorithm>
 #include <limits>
@@ -18,35 +20,8 @@ bool ModuleRingBuffer::init()
     if (!d3d12 || !d3d12->getDevice() || totalSize == 0)
         return false;
 
-    D3D12_HEAP_PROPERTIES heapProperties = {};
-    heapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
-    heapProperties.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
-    heapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
-    heapProperties.CreationNodeMask = 1;
-    heapProperties.VisibleNodeMask = 1;
-
-    D3D12_RESOURCE_DESC resourceDesc = {};
-    resourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    resourceDesc.Alignment = 0;
-    resourceDesc.Width = static_cast<UINT64>(totalSize);
-    resourceDesc.Height = 1;
-    resourceDesc.DepthOrArraySize = 1;
-    resourceDesc.MipLevels = 1;
-    resourceDesc.Format = DXGI_FORMAT_UNKNOWN;
-    resourceDesc.SampleDesc.Count = 1;
-    resourceDesc.SampleDesc.Quality = 0;
-    resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    resourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
-
-    const HRESULT hr = d3d12->getDevice()->CreateCommittedResource(
-        &heapProperties,
-        D3D12_HEAP_FLAG_NONE,
-        &resourceDesc,
-        D3D12_RESOURCE_STATE_GENERIC_READ,
-        nullptr,
-        IID_PPV_ARGS(&uploadBuffer));
-
-    if (FAILED(hr) || !uploadBuffer)
+    uploadBuffer = app->getResources()->createEmptyUploadBuffer(totalSize);
+    if (!uploadBuffer)
         return false;
 
     // Keep the resource mapped for its entire lifetime. An empty read range
@@ -143,8 +118,7 @@ RingBufferAllocation ModuleRingBuffer::allocBuffer(const size_t requestedSize)
     }
     else
     {
-        // Equal cursors mean either completely empty or completely full.
-        // The empty case was normalized above, so this is the full case.
+        // A non-empty ring with equal cursors is full.
         return allocation;
     }
 
@@ -179,10 +153,7 @@ RingBufferAllocation ModuleRingBuffer::allocBuffer(const size_t requestedSize)
 bool ModuleRingBuffer::cleanUp()
 {
     if (uploadBuffer && mappedData)
-    {
-        D3D12_RANGE writtenRange = { 0, 0 };
-        uploadBuffer->Unmap(0, &writtenRange);
-    }
+        uploadBuffer->Unmap(0, nullptr);
 
     mappedData = nullptr;
     uploadBuffer.Reset();

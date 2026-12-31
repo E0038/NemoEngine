@@ -11,6 +11,7 @@ public:
     constexpr static unsigned SCENE_MATERIAL_USE_TEXTURE = 1 << 3;
     constexpr static unsigned SCENE_SHOW_VERTICES = 1 << 4;
     constexpr static unsigned SCENE_SHOW_BBOX = 1 << 5;
+    constexpr static unsigned SCENE_LIGHTS_DEBUG_SHAPES = 1 << 6;
 
     struct SceneOptions
     {

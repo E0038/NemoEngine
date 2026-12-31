@@ -195,6 +195,8 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="dx12\ModuleD3D12.h" />
     <ClInclude Include="dx12\ModuleResources.h" />
+    <ClInclude Include="dx12\ConstantBufferLayouts.h" />
+    <ClInclude Include="dx12\ModuleRingBuffer.h" />
     <ClInclude Include="gltf_utils.h" />
     <ClInclude Include="imgui\ImGuiPass.h" />
     <ClInclude Include="imgui\ModuleUI.h" />
@@ -212,6 +214,7 @@
     <ClInclude Include="Resource.h" />
     <ClInclude Include="scenes\Assignment1Scene.h" />
     <ClInclude Include="scenes\DuckScene.h" />
+    <ClInclude Include="scenes\DuckWithLights.h" />
     <ClInclude Include="scenes\ModelViewerScene.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
@@ -292,6 +295,7 @@
     <ClCompile Include="dx12\ModuleCamera.cpp" />
     <ClCompile Include="dx12\ModuleD3D12.cpp" />
     <ClCompile Include="dx12\ModuleResources.cpp" />
+    <ClCompile Include="dx12\ModuleRingBuffer.cpp" />
     <ClCompile Include="dx12\ModuleSampler.cpp" />
     <ClCompile Include="dx12\ModuleScenes.cpp" />
     <ClCompile Include="dx12\ModuleShaderDescriptors.cpp" />
@@ -324,6 +328,7 @@
     </ClCompile>
     <ClCompile Include="scenes\Assignment1Scene.cpp" />
     <ClCompile Include="scenes\DuckScene.cpp" />
+    <ClCompile Include="scenes\DuckWithLights.cpp" />
     <ClCompile Include="scenes\ModelViewerScene.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -335,6 +340,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="dx12/util/SimpleMath.inl" />
+    <None Include="shaders\PhongConstants.hlsli" />
     <None Include="Engine.aps" />
     <None Include="packages.config" />
   </ItemGroup>
@@ -356,6 +362,14 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="shaders\Ex4VS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="shaders\DuckPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="shaders\DuckVS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
